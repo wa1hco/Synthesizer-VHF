@@ -48,10 +48,13 @@
 #define MUXPin    PIN_PC2   // MUX input   
 #define LDPin     PIN_PA1   // Lock Detect 
 #define CEPin     PIN_PB1   // Chip Enable 
-#define LEDD7Pin  PIN_PA2   // LED D7      
-#define LEDD8Pin  PIN_PA3   // LED D8      
-#define J6_3Pin   PIN_PB4   // J3_3        
-#define J6_2Pin   PIN_PB5   // J3_2    
+#define DBG1Pin   PIN_PA2   // scope test point DBG1 (SPI data mirror)
+#define DBG2Pin   PIN_PA3   // scope test point DBG2 (SPI clock mirror)
+#define RefLockLEDPin   PIN_PB4 // REF LOCK LED D3, active high
+#define SynthLockLEDPin PIN_PB5 // SYNTH LOCK LED D1, active high
+#define RefDetPin PIN_PA5   // REF_DET input
+#define RefSelPin PIN_PA6   // REF_SEL output, low = on-board TCXO
+// PA4 is RST (DTR capacitor): left as input. PA0 is UPDI: untouched.
 
 // Hardware design 
 // defines how the optoisolators connect to MCU, 

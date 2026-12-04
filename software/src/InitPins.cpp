@@ -10,10 +10,12 @@ void InitPins() {
     pinMode(RFENPin, OUTPUT); // RF enable
     pinMode(CEPin,    OUTPUT); // Chip Enable
 
-    pinMode(LEDD7Pin, OUTPUT); // Test indicator
-    pinMode(LEDD8Pin, OUTPUT); // Test indicator
-    pinMode(J6_3Pin,  OUTPUT); // Test point
-    pinMode(J6_2Pin,  OUTPUT); // Test point
+    pinMode(DBG1Pin,  OUTPUT); // Scope test point
+    pinMode(DBG2Pin,  OUTPUT); // Scope test point
+    pinMode(SynthLockLEDPin, OUTPUT);
+    pinMode(RefLockLEDPin,   OUTPUT);
+    pinMode(RefSelPin, OUTPUT);
+    pinMode(RefDetPin, INPUT);
 
     pinMode(LDPin,    INPUT);
     pinMode(MUXPin,   INPUT);
@@ -21,5 +23,8 @@ void InitPins() {
     digitalWrite(SSPin,    LOW); 
     digitalWrite(CEPin,    HIGH);
     digitalWrite(RFENPin, HIGH);
+    digitalWrite(RefSelPin, LOW);         // select on-board TCXO
+    digitalWrite(RefLockLEDPin, HIGH);    // TCXO selected (always, for now)
+    digitalWrite(SynthLockLEDPin, LOW);
 }
   

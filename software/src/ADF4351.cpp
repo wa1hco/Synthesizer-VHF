@@ -88,7 +88,7 @@ uint8_t  ld_pinmode;          //   2 bits, 0 low, 1 digital LD, 2 low, 3 high
 // Initialize the register fields in global variables
 void InitFields() {
   Fout                 =     144170000; // 144.170 MHz
-  Fref                 =      ADF4351_REF_HZ; // 25 MHz TCXO
+  Fref                 =      ADF4351_REF_HZ; // 10 MHz TCXO
   // Register 0: VCO to PFD, divide by N, N = INT + FRAC/MOD 
   INT                  =      0;   // 16 bit integer  {23, 75} to 65535
   FRAC                 =      0;   // 12 bit fraction 0 to (MOD - 1)
@@ -260,13 +260,13 @@ void bitBangData(byte _send)  // This function transmit the data via bitbanging
   {
     // #define  bitRead(value, bit) (((value) >> (bit)) & 0x01)
     digitalWrite(MOSIPin, bitRead(_send, i));      // Set MOSI
-    digitalWrite(J6_3Pin, bitRead(_send, i));      // set test port
+    digitalWrite(DBG1Pin, bitRead(_send, i));      // scope test point: data
 
     digitalWrite(SCKPin,  HIGH);                   // SCK high
-    digitalWrite(J6_2Pin, HIGH);
+    digitalWrite(DBG2Pin, HIGH);                   // scope test point: clock
 
     digitalWrite(SCKPin,  LOW);                    // SCK low
-    digitalWrite(J6_2Pin, LOW);
+    digitalWrite(DBG2Pin, LOW);
   } 
   return;
 }
@@ -328,7 +328,14 @@ char key, cwmode=0;
 void loop() {
 //  UserConfig();
 
-  while (Serial.available() == 0) {}
+  // Wait for a key, keeping the lock LEDs current meanwhile.
+  // SYNTH LOCK (D1) follows the ADF4351 LD pin.
+  // REF LOCK (D3) is on whenever REF_SEL selects the on-board TCXO, which
+  // is always for now (no external-reference support yet), so it is simply
+  // held high in InitPins(); it does not yet indicate a measured lock.
+  while (Serial.available() == 0) {
+    digitalWrite(SynthLockLEDPin, digitalRead(LDPin));
+  }
   key = Serial.read();
   Serial.print("key ");
   Serial.println(key);
@@ -403,8 +410,5 @@ void loop() {
   }
   PrintConfig();    
 
-  // LED debug
-  digitalWrite(LEDD7Pin, digitalRead(LDPin));
-  digitalWrite(LEDD8Pin, digitalRead(MUXPin));
   
 }

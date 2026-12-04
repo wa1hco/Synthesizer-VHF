@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ADF4351 frequency calculation and R0–R5 assembly.
 //
-// Board reference is a 25 MHz TCXO (ADF4351_REF_HZ). Output frequency follows
+// Board reference is a 10 MHz TCXO (ADF4351_REF_HZ). Output frequency follows
 // datasheet equation (3), which closes the loop at the VCO (fundamental
 // feedback, Register 4 DB23 = 1):
 //
@@ -15,8 +15,9 @@
 
 #include <stdint.h>
 
-// 25 MHz TCXO on REFIN. The only reference frequency the firmware uses.
-static const uint32_t ADF4351_REF_HZ = 25000000UL;
+// 10 MHz TCXO on REFIN (hammond-1550Q board). The only reference frequency
+// the firmware uses. R, doubler and RDIV/2 are chosen by adf4351_calculate().
+static const uint32_t ADF4351_REF_HZ = 10000000UL;
 
 // Every field that is packed into R0–R5. calculate() rewrites the
 // frequency-dependent members and leaves the output-power, muxout, and
