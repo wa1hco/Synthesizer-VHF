@@ -90,7 +90,7 @@ Plug-in works when USB is the only power source, because plug-in is a power-up. 
 
 The DTR capacitor does not enter this bootloader. FT231X DTR goes through C13, 100 nF, to PA4. R13, 10 kΩ, pulls PA4 up to VDD. Stock Optiboot treats only the real reset pin as an external reset. On this part that pin is PA0. PA4 is not that pin.
 
-`Boot` in `software/src/UserInterface.cpp` writes the software-reset register. This image would accept that reset. The call is commented out in `software/src/ADF4351.cpp` (`UserConfig()` is not called from `loop()`). The live console is the single-key interface. It has no bootloader command.
+The live console is the single-key interface. The `!` key writes the software-reset register and restarts Optiboot, so a USB upload does not need a replug.
 
 ## 4. Checks before the first chip
 

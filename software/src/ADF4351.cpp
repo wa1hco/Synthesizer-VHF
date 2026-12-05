@@ -361,8 +361,6 @@ void setup() {
 char key, cwmode=0;
 
 void loop() {
-//  UserConfig();
-
   // Wait for a key, keeping the lock LEDs current meanwhile.
   // SYNTH LOCK (D1) follows the ADF4351 LD pin.
   // REF LOCK (D3) is on whenever REF_SEL selects the on-board TCXO, which
