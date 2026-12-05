@@ -12,7 +12,7 @@ The PCB is the lid of a Hammond 1550Q. Parts sit on the inside face. The SMA con
 
 The synthesizer is an ADF4351. Its VCO covers 2.2–4.4 GHz, and the on-chip divider brings the outputs down to 35 MHz. Two RF jacks leave the box.
 
-The reference is an external 10 MHz on REF IN, shared when several boards must stay together. An on-board 10 MHz TCXO is the fallback. REF IN is 51 ohm and is squared before a 2:1 mux; the TCXO is squared the same way and is the other mux input. With no firmware, a pulldown on PA6 selects the TCXO. Firmware counts edges on PA5 to see that an external reference is present, then drives PA6 to select it. There is no ADF4002 and no REF OUT.
+The reference is an external 10 MHz on REF IN, shared when several boards must stay together. An on-board 40 MHz TCXO (X1) is the fallback; the firmware scales the reference divider so the phase detector still sees 10 MHz. REF IN is 51 ohm and is squared before a 2:1 mux; the TCXO is squared the same way and is the other mux input. With no firmware, a pulldown on PA6 selects the TCXO. Firmware counts edges on PA5 to see that an external reference is present, then drives PA6 to select it. There is no ADF4002 and no REF OUT.
 
 The controller is an ATtiny1616-M (LCSC C507118, 16 kB flash) in the VQFN-20, 3 mm by 3 mm. The firmware builds for the ATtiny1616. ATtiny3226-MF fits this footprint and has 32 kB flash, but it is not a hex drop-in. An FT231X provides USB-C serial. The first program is Optiboot over UPDI on scope loop TP1. After that, a USB plug-in starts Optiboot. DTR through C13 does not. Lock detect is scope loop TP6. Mux, DBG1, DBG2, MCU 3.3 V, and a scope ground are the same kind of loop. Ground for a probe is that ground loop.
 
@@ -85,7 +85,7 @@ The first boards need Optiboot installed over UPDI before the USB port can load 
 
 Scope loop TP1 is UPDI. TP6 is lock detect. Use the scope ground loop with the UPDI loop.
 
-The firmware console is 57600 baud. Single keys change the output. The full key list, including the reference, bootloader, power, lock-detect, and phase-word keys, is in [`docs/KEYS.md`](docs/KEYS.md). The `?` key prints a GitHub URL to that page for the exact commit that was built. The same page lists four line commands (`F <hz>`, `P <n>`, `SAVE`, `V`) for setting the frequency and power from a program and saving them as the power-up defaults. [`docs/index.html`](docs/index.html) is a setup page that uses them from Chrome or Edge over USB; it needs GitHub Pages switched on (branch `main`, folder `/docs`) to be served from the web.
+The firmware console is 57600 baud. Single keys change the output. The full key list, including the reference, bootloader, power, lock-detect, and phase-word keys, is in [`docs/KEYS.md`](docs/KEYS.md). The `?` key prints a GitHub URL to that page for the exact commit that was built. The same page lists five line commands (`R`, `F <hz>`, `P <n>`, `SAVE`, `V`) for setting the board from a program and saving it as the power-up default. `R` takes all six ADF4351 registers, so a program can work out every option itself. [`docs/index.html`](docs/index.html) is a setup page that does that from Chrome or Edge over USB: operating frequency, IF and injection side, and both RF outputs. It is served at https://wa1hco.github.io/Synthesizer-VHF/ once GitHub Pages is switched on.
 
 ## Older checkouts
 
