@@ -158,6 +158,9 @@ static void check(uint64_t fout, bool exact, const uint32_t *golden) {
   const uint32_t D = d.ref_doubler;
   const uint32_t T = d.ref_div2;
   const uint32_t R = d.r_counter;
+  if (R != 1 || D != 0 || T != 0) {
+    fail(fout, "phase detector is not 10 MHz (R must be 1, no doubler or /2)");
+  }
   const uint32_t MOD = d.MOD;
   const uint64_t rf = d.rf_div;
 
@@ -189,7 +192,7 @@ static void check(uint64_t fout, bool exact, const uint32_t *golden) {
     fail(fout, "noise mode reserved");
   }
   if (D != 0 || T != 0) {
-    fail(fout, "reference doubler/div2 unexpected for 25 MHz");
+    fail(fout, "reference doubler/div2 unexpected");
   }
   // User fields must survive the tune.
   if (d.muxout != 3 || d.charge_pump != 7 || d.pd_polarity != 1 ||
@@ -281,29 +284,51 @@ static void check_reject(uint64_t fout) {
 }
 
 int main() {
-  // Console capture, 50.200000 MHz, integer-N. R must be 125, not the
-  // InitFields leftover of 10. Words assume the board's default user fields.
+  // 50.200000 MHz at a 10 MHz PFD (R = 1, not the InitFields leftover of 10).
+  // VCO 3212.8 MHz, INT 321, FRAC 7, MOD 25. Words use the board's default
+  // user fields.
   const uint32_t golden_50200000[6] = {
-      0x1F600000u, // INT 16064, FRAC 0
-      0x00008011u, // prescaler 4/5, phase 1, MOD 2
-      0x0C1F4FC2u, // R 125, LDF 1, LDP 1, CP 7, muxout 3
-      0x00600003u, // ABP 3 ns, charge cancel, band-select low
-      0x00E021FCu, // fundamental, ÷64, band-select div 2
+      0x00A08038u, // INT 321, FRAC 7
+      0x000080C9u, // phase 1, MOD 25
+      0x0C004E42u, // R 1, fractional lock detect, CP 7, muxout 3
+      0x00000003u,
+      0x00E501FCu, // fundamental, ÷64, band-select div 80
       0x00580005u,
   };
   check(50200000ull, true, golden_50200000);
 
-  // Console capture, 50.200010 MHz. The old uint16 remainder (3402) targeted
-  // the wrong fraction; the exact tune is INT 3212, FRAC 2502/3125, R 25.
+  // 50.200010 MHz is 10 Hz above 50.200, finer than a 10 MHz PFD can represent
+  // exactly (MOD would exceed 4095), so this is the closest fraction.
   const uint32_t golden_50200010[6] = {
-      0x06464E30u,
-      0x0000E1A9u, // MOD 3125, phase 1
-      0x0C064E42u, // R 25, fractional lock detect
+      0x00A095E8u, // INT 321, FRAC 701
+      0x0000CE39u, // MOD 2503, phase 1
+      0x0C004E42u, // R 1, fractional lock detect
       0x00000003u,
-      0x00E081FCu, // band-select div 8 → 1 MHz/8 = 125 kHz
+      0x00E501FCu,
       0x00580005u,
   };
-  check(50200010ull, true, golden_50200010);
+  check(50200010ull, false, golden_50200010);
+
+  // 144.000 MHz is fractional-N at 10 MHz (VCO 2304 MHz is not a 10 MHz multiple).
+  const uint32_t golden_144000000[6] = {
+      0x00730010u, // INT 230, FRAC 2
+      0x00008029u, // MOD 5, phase 1
+      0x0C004E42u,
+      0x00000003u,
+      0x00C501FCu, // ÷16
+      0x00580005u,
+  };
+  check(144000000ull, true, golden_144000000);
+
+  const uint32_t golden_144170000[6] = {
+      0x007302A0u, // INT 230, FRAC 84
+      0x000083E9u, // MOD 125, phase 1
+      0x0C004E42u,
+      0x00000003u,
+      0x00C501FCu,
+      0x00580005u,
+  };
+  check(144170000ull, true, golden_144170000);
 
   check(35000000ull, true, 0);
   check(144200000ull, true, 0);
@@ -332,8 +357,8 @@ int main() {
   check_reject(34374999ull);
   check_reject(4400000001ull);
 
-  if (ADF4351_REF_HZ != 25000000ul) {
-    fprintf(stderr, "FAIL reference constant is not 25 MHz\n");
+  if (ADF4351_REF_HZ != 10000000ul) {
+    fprintf(stderr, "FAIL reference constant is not 10 MHz\n");
     g_failed++;
   }
 

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "adf4351_calc.h"
 
-// ADF4351 Rev. A. PFD_FLOOR (125 kHz) is the operating floor this loop uses;
-// the register limits are 32 MHz fractional-N and 45 MHz integer-N.
+// ADF4351 Rev. A. Automatic calculation always uses a 10 MHz phase detector
+// (R = 1 against ADF4351_REF_HZ). The register limits are 32 MHz fractional-N
+// and 45 MHz integer-N.
 static const uint64_t VCO_MIN = 2200000000ULL;
 static const uint64_t VCO_MAX = 4400000000ULL;
 static const uint64_t PRE_MAX = 3600000000ULL;
 static const uint32_t PFD_FRAC = 32000000UL;
 static const uint32_t PFD_INT = 45000000UL;
-static const uint32_t PFD_FLOOR = 125000UL;
 
 #define NOINLINE __attribute__((noinline))
 
@@ -21,14 +21,6 @@ static NOINLINE uint32_t gcd32(uint32_t a, uint32_t b) {
   return a;
 }
 
-static NOINLINE uint64_t gcd64(uint64_t a, uint64_t b) {
-  while (b) {
-    uint64_t t = a % b;
-    a = b;
-    b = t;
-  }
-  return a;
-}
 
 // fvco*R = ip*fref + rem, with ip in 0..65535 and rem < fref.
 static NOINLINE uint8_t quot_rem(uint64_t fvco, uint32_t R, uint32_t fref,
@@ -186,74 +178,27 @@ bool adf4351_calculate(uint64_t fout, uint32_t fref, Adf4351Fields *f) {
   if (code == 0xFF) {
     return false;
   }
+  // R = 1 against the 10 MHz planning reference, so the phase detector is
+  // 10 MHz. The caller multiplies R by TCXO_R_MULT on the 40 MHz TCXO. The
+  // PFD is not lowered to reach integer-N; that is left to a test override.
+  const uint16_t R = 1;
   uint16_t nmin = (fvco > PRE_MAX || fvco + fref > PRE_MAX) ? 75 : 23;
-  uint32_t r_hi = fref / PFD_FLOOR;
-  if (r_hi > 1023) {
-    r_hi = 1023;
-  }
-  uint32_t r_cap = (uint32_t)((65535ull * fref) / fvco);
-  if (r_cap < r_hi) {
-    r_hi = r_cap;
-  }
-  uint32_t r_lo = (fref + PFD_FRAC - 1) / PFD_FRAC;
-  if (r_lo < 1) {
-    r_lo = 1;
+  uint16_t ip;
+  uint32_t rem;
+  if (!quot_rem(fvco, R, fref, &ip, &rem) || ip < nmin) {
+    return false;
   }
 
-  uint16_t R = 0, INT = 0, FRAC = 0, MOD = 2;
+  uint16_t INT = ip, FRAC = 0, MOD = 2;
   uint8_t integer_n = 0;
-
-  uint64_t g = gcd64(fvco, fref);
-  uint64_t a = fvco / g;
-  uint64_t b = fref / g;
-  if (b >= 1 && b <= r_hi && a >= 1 && a <= 65535ull) {
-    uint32_t bb = (uint32_t)b;
-    uint32_t aa = (uint32_t)a;
-    uint32_t k = (aa < nmin) ? (nmin + aa - 1) / aa : 1;
-    uint32_t rmin = (fref + PFD_INT - 1) / PFD_INT;
-    uint32_t kp = (rmin + bb - 1) / bb;
-    if (kp > k) {
-      k = kp;
-    }
-    if (bb && k >= 1 && k <= r_hi / bb && k <= 65535u / aa) {
-      uint32_t rr = bb * k;
-      uint32_t nn = aa * k;
-      uint8_t mode;
-      if (nn >= nmin && nn <= 65535u && fref <= (uint64_t)PFD_INT * rr && band_div(fref, rr, &mode)) {
-        R = (uint16_t)rr;
-        INT = (uint16_t)nn;
-        integer_n = 1;
-      }
-    }
-  }
-
-  if (!R && r_lo <= r_hi) {
-    for (uint32_t rr = r_lo; rr <= r_hi; rr++) {
-      uint16_t ip;
-      uint32_t rem;
-      if (!quot_rem(fvco, rr, fref, &ip, &rem) || ip < nmin || !rem) {
-        continue;
-      }
-      uint32_t mod = fref / gcd32(rem, fref);
-      if (mod < 2 || mod > 4095) {
-        continue;
-      }
-      uint8_t mode;
-      if (fref > (uint64_t)PFD_FRAC * rr || !band_div(fref, rr, &mode)) {
-        continue;
-      }
-      R = (uint16_t)rr;
-      INT = ip;
+  if (rem == 0) {
+    integer_n = 1;
+  } else {
+    uint32_t mod = fref / gcd32(rem, fref);
+    if (mod >= 2 && mod <= 4095) {
       FRAC = (uint16_t)(rem / (fref / mod));
       MOD = (uint16_t)mod;
-      break;
-    }
-  }
-
-  if (!R && r_lo <= r_hi) {
-    uint16_t ip;
-    uint32_t rem;
-    if (quot_rem(fvco, r_lo, fref, &ip, &rem) && ip >= nmin) {
+    } else {
       uint16_t p, q;
       best_ratio(rem, fref, 4095, &p, &q);
       if (q <= 1) {
@@ -263,18 +208,17 @@ bool adf4351_calculate(uint64_t fout, uint32_t fref, Adf4351Fields *f) {
         p = 0;
         q = 2;
         integer_n = 1;
-      }
-      uint8_t mode;
-      uint32_t lim = integer_n ? PFD_INT : PFD_FRAC;
-      if (p < q && fref <= (uint64_t)lim * r_lo && band_div(fref, r_lo, &mode)) {
-        R = (uint16_t)r_lo;
         INT = ip;
+      } else {
         FRAC = p;
         MOD = q;
       }
     }
   }
-  if (!R) {
+
+  uint32_t pfd_max = integer_n ? PFD_INT : PFD_FRAC;
+  uint8_t bs_try = 0;
+  if (fref > (uint64_t)pfd_max * R || !band_div(fref, R, &bs_try)) {
     return false;
   }
 

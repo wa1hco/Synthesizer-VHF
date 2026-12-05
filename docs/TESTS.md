@@ -14,7 +14,7 @@ Equipment on hand: Siglent SSA3015X Plus spectrum analyzer (9 kHz to 1.5 GHz, bu
 
 ## Spur test
 
-What the page controls: reference (40 MHz TCXO or 10 MHz external on J2, using the board's `r` key), integer-N or fractional-N, the R counter (and so the PFD frequency), MOD, noise mode (low noise or low spur, R2 DB30:29), charge pump current, cycle slip reduction, and the lock-detect options.
+Automatic settings keep the phase detector at 10 MHz (R = 4 on the 40 MHz TCXO, R = 1 on the external 10 MHz), using integer-N only when that is exact at 10 MHz. The controls below can change that for a measurement: reference (40 MHz TCXO or 10 MHz external on J2, using the board's `r` key), integer-N or fractional-N, the R counter (and so the PFD frequency), MOD, noise mode (low noise or low spur, R2 DB30:29), charge pump current, cycle slip reduction, and the lock-detect options.
 
 1. Enter the operating frequency (or the LO directly with IF = 0). Pick the options. Check the preview for warnings: low spur mode wants MOD of 50 or more, cycle slip reduction wants the minimum charge pump current, and the data sheet's lock-detect advice differs for integer-N and fractional-N.
 2. The **integer-boundary spur** block shows where the nearest boundary is and how far from the carrier that spur falls. The boundary is where the VCO is an exact multiple of the PFD frequency; a fractional-N synthesizer close to it puts a strong spur at the offset FRAC/MOD × PFD at the VCO (divided by the output divider at RF). The PFD spur is the PFD frequency divided by the output divider.

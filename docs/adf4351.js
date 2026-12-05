@@ -32,7 +32,6 @@ const VCO_MAX = 4400000000n;
 const PRE_MAX = 3600000000n;     // above this the 8/9 prescaler is needed
 const PFD_FRAC = 32000000n;      // highest phase detector, fractional-N
 const PFD_INT = 45000000n;       // highest phase detector, integer-N
-const PFD_FLOOR = 125000n;       // lowest phase detector this loop uses
 const PLAN_REF_HZ = 10000000n;   // the firmware plans against 10 MHz ...
 const TCXO_HZ = 40000000n;
 const TCXO_R_MULT = 4;           // ... and multiplies R by 4 on the 40 MHz TCXO
@@ -104,69 +103,42 @@ function defaultFields() {
   };
 }
 
-// Choose R, INT, FRAC, MOD and the dividers for fout (BigInt Hz) against fref
-// (BigInt Hz). Returns the fields, or null when nothing fits.
+// Choose INT, FRAC, MOD and the dividers for fout (BigInt Hz) against fref
+// (BigInt Hz). R is always 1, so the phase detector is 10 MHz when fref is
+// the 10 MHz planning reference. Returns the fields, or null when nothing fits.
 function calculateFields(fout, fref) {
   const rc = rfCode(fout);
   if (!rc) return null;
   const { code, fvco } = rc;
   const nmin = (fvco > PRE_MAX || fvco + fref > PRE_MAX) ? 75n : 23n;
-  let rHi = fref / PFD_FLOOR;
-  if (rHi > 1023n) rHi = 1023n;
-  const rCap = (65535n * fref) / fvco;
-  if (rCap < rHi) rHi = rCap;
-  let rLo = (fref + PFD_FRAC - 1n) / PFD_FRAC;
-  if (rLo < 1n) rLo = 1n;
 
-  let R = 0n, INT = 0n, FRAC = 0n, MOD = 2n;
-  let integerN = false;
+  // R = 1 against the 10 MHz planning reference. The caller multiplies R by
+  // TCXO_R_MULT on the 40 MHz TCXO. The PFD is not lowered to reach integer-N.
+  const R = 1n;
+  const qr = quotRem(fvco, R, fref);
+  if (!qr || qr.ip < nmin) return null;
 
-  // 1. Integer-N, when fvco / fref reduces to a small enough fraction.
-  const g = gcd(fvco, fref);
-  const a = fvco / g, b = fref / g;
-  if (b >= 1n && b <= rHi && a >= 1n && a <= 65535n) {
-    let k = a < nmin ? (nmin + a - 1n) / a : 1n;
-    const rmin = (fref + PFD_INT - 1n) / PFD_INT;
-    const kp = (rmin + b - 1n) / b;
-    if (kp > k) k = kp;
-    if (k >= 1n && k <= rHi / b && k <= 65535n / a) {
-      const rr = b * k, nn = a * k;
-      if (nn >= nmin && nn <= 65535n && fref <= PFD_INT * rr && bandDiv(fref, rr)) {
-        R = rr; INT = nn; integerN = true;
-      }
-    }
-  }
-
-  // 2. Fractional-N with an exact fraction: the smallest R that gives MOD <= 4095.
-  if (!R && rLo <= rHi) {
-    for (let rr = rLo; rr <= rHi; rr++) {
-      const qr = quotRem(fvco, rr, fref);
-      if (!qr || qr.ip < nmin || !qr.rem) continue;
-      const mod = fref / gcd(qr.rem, fref);
-      if (mod < 2n || mod > 4095n) continue;
-      if (fref > PFD_FRAC * rr || !bandDiv(fref, rr)) continue;
-      R = rr; INT = qr.ip; FRAC = qr.rem / (fref / mod); MOD = mod;
-      break;
-    }
-  }
-
-  // 3. No exact fraction: the closest one with MOD <= 4095 at the smallest R.
-  if (!R && rLo <= rHi) {
-    const qr = quotRem(fvco, rLo, fref);
-    if (qr && qr.ip >= nmin) {
-      let ip = qr.ip;
+  let INT = qr.ip, FRAC = 0n, MOD = 2n, integerN = false;
+  if (qr.rem === 0n) {
+    integerN = true;
+  } else {
+    const mod = fref / gcd(qr.rem, fref);
+    if (mod >= 2n && mod <= 4095n) {
+      FRAC = qr.rem / (fref / mod);
+      MOD = mod;
+    } else {
       let [p, q] = bestRatio(qr.rem, fref, 4095n);
       if (q <= 1n) {
-        if (p >= 1n && ip < 65535n) ip++;
+        if (p >= 1n && qr.ip < 65535n) INT = qr.ip + 1n;
         p = 0n; q = 2n; integerN = true;
-      }
-      const lim = integerN ? PFD_INT : PFD_FRAC;
-      if (p < q && fref <= lim * rLo && bandDiv(fref, rLo)) {
-        R = rLo; INT = ip; FRAC = p; MOD = q;
+      } else {
+        FRAC = p; MOD = q;
       }
     }
   }
-  if (!R) return null;
+
+  const pfdMax = integerN ? PFD_INT : PFD_FRAC;
+  if (fref > pfdMax * R || !bandDiv(fref, R)) return null;
 
   // Check the result the way the chip will see it.
   const den = MOD * R;

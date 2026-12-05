@@ -17,9 +17,9 @@
 
 // hammond-1550Q board: REFIN comes from a mux, either the 40 MHz on-board
 // TCXO or a 10 MHz external reference on J2. adf4351_calculate() always plans
-// against 10 MHz (ADF4351_REF_HZ); on the TCXO the caller multiplies R by
-// TCXO_R_MULT so the phase detector stays at 10 MHz and INT/FRAC/MOD and the
-// loop filter behave the same on either reference.
+// against 10 MHz (ADF4351_REF_HZ) with R = 1, so the phase detector is 10 MHz.
+// On the TCXO the caller multiplies R by TCXO_R_MULT (4) and the PFD, INT,
+// FRAC and MOD stay the same. The PFD is not lowered to reach integer-N.
 static const uint32_t ADF4351_REF_HZ = 10000000UL;
 static const uint32_t TCXO_REF_HZ = 40000000UL;
 static const uint16_t TCXO_R_MULT = TCXO_REF_HZ / ADF4351_REF_HZ;

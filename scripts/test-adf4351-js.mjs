@@ -38,7 +38,27 @@ const lowSpur = A.buildRegisters(MHz('144.170'), 40, out, { noise_mode: 3 });
 same((lowSpur.regs[2] >>> 29) & 3, 3, 'low spur mode sets R2 DB30:29');
 check(A.buildRegisters(MHz('144.170'), 40, out, { noise_mode: 3, mod: 20 }).warnings.some((w) => /MOD of at least 50/.test(w)), 'low spur with MOD < 50 warns');
 
-// Integer-N on the 10 MHz reference has no fractional word.
+// Automatic PFD is 10 MHz on both references, including round frequencies that
+// used to drop the PFD to reach integer-N. 144.000 MHz is fractional-N (the VCO
+// is 2304 MHz); 145.000 MHz and 4400 MHz are integer-N.
+const pfdCases = [
+  ['35.000', 10, 1, 0, 2, true],
+  ['144.000', 40, 4, 2, 5, false],
+  ['144.025', 40, 4, 11, 25, false],
+  ['144.170', 40, 4, 84, 125, false],
+  ['145.000', 40, 4, 0, 2, true],
+  ['4400.000', 10, 1, 0, 2, true],
+];
+for (const [freq, ref, R, frac, mod, intN] of pfdCases) {
+  const b = A.buildRegisters(MHz(freq), ref, out);
+  check(b.desc.fpfdHz === 10e6 && b.fields.r_counter === R && b.fields.FRAC === frac && b.fields.MOD === mod && b.exact && (b.fields.ldf === 1) === intN,
+    freq + ' MHz ref ' + ref + ' is 10 MHz PFD (R=' + R + (intN ? ', integer-N)' : ', FRAC ' + frac + '/' + mod + ')'));
+}
+same(A.wireRegisters(A.buildRegisters(MHz('144.000'), 40, out).regs),
+  '00580005 00C501FC 00000003 0C010E42 00008029 00730010',
+  '144.000 MHz on the TCXO at 10 MHz PFD');
+
+// Integer-N forced on the 10 MHz reference has no fractional word.
 const integer = A.buildRegisters(MHz('144.375'), 10, out, { mode: 'int' });
 check(integer.fields.FRAC === 0 && integer.exact, '144.375 MHz integer-N on the 10 MHz reference is exact');
 
@@ -57,7 +77,7 @@ try {
   const lines = [];
   let seed = 12345;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff);
-  for (const f of [34999999, 35000000, 34375000, 144170000, 144375000, 432100000, 2304000000, 4294967295]) lines.push(`${f} 10`, `${f} 40`);
+  for (const f of [34999999, 35000000, 34375000, 144000000, 144025000, 144170000, 144375000, 145000000, 432100000, 2304000000, 4400000000, 4294967295]) lines.push(`${f} 10`, `${f} 40`);
   for (let i = 0; i < 400; i++) lines.push(`${35000000 + rnd() % 4259967295} ${rnd() % 2 ? 10 : 40}`);
   const src = path.join(root, 'software');
   const exe = '/tmp/dump_calc';
