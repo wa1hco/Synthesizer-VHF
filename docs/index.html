@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
   SPDX-License-Identifier: GPL-3.0-or-later
-  Synthesizer-VHF setup page. Talks to the board's USB serial port with the
-  Web Serial API (Chrome or Edge). One file, no build step, nothing is loaded
-  from the network. The page works out the ADF4351 registers itself and sends
-  them with the R command; the commands are listed in KEYS.md.
+  Synthesizer-VHF setup page. Talks to up to two boards over USB serial with the
+  Web Serial API (Chrome or Edge). No build step, nothing is loaded from the
+  network. The ADF4351 register math is in adf4351.js, next to this file; the
+  page works the registers out and sends them with the R command (see KEYS.md).
 -->
 <html lang="en">
 <head>
@@ -47,12 +47,18 @@
   #log .note { opacity: 0.7; }
   #log.hide-chatter .chatter { display: none; }
   small { opacity: 0.75; }
+  .warn { color: #b60; }
+  table.t { border-collapse: collapse; }
+  table.t td, table.t th { padding: 0.15rem 0.7rem 0.15rem 0; text-align: left; vertical-align: top; }
+  details { margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  input.n { width: 6rem; }
 </style>
 </head>
 <body>
 
 <h1>Synthesizer-VHF setup</h1>
-<p class="sub">Set the frequency and the two outputs over USB, and save them as the power-up defaults.</p>
+<p class="sub">Set the frequency and the two outputs over USB, save them as the power-up defaults, and set up spur, beat and phase tests with one or two boards.</p>
 
 <div id="banner" hidden></div>
 <div id="message" aria-live="polite"></div>
@@ -76,42 +82,73 @@
 </fieldset>
 
 <fieldset>
-  <legend>Versions</legend>
+  <legend>Boards</legend>
   <dl>
     <dt>This page</dt><dd id="vPage">–</dd>
-    <dt>Board firmware</dt><dd id="vRev">not connected</dd>
-    <dt>Command protocol</dt><dd id="vProto">not connected</dd>
   </dl>
-  <div id="vVerdict"></div>
-</fieldset>
-
-<fieldset>
-  <legend>1. Connect</legend>
-  <div class="row">
-    <button id="connect">Connect…</button>
-    <button id="disconnect" disabled>Disconnect</button>
-    <label><input type="checkbox" id="showAll"> show all serial ports</label>
+  <small>Plug the board in by USB first, then press Connect and pick its FTDI port. The board
+  takes about 8 seconds to start after power-up. Board B is only for the two-board tests; the
+  browser's port list does not name the boards, so connect A first.</small>
+  <div class="cols">
+    <div class="box">
+      <h2>Board A</h2>
+      <div class="row">
+        <button id="conn_A">Connect…</button>
+        <button id="disc_A" disabled>Disconnect</button>
+      </div>
+      
+      <dl>
+        <dt>Firmware</dt><dd id="vRev_A">not connected</dd>
+        <dt>Protocol</dt><dd id="vProto_A">not connected</dd>
+      </dl>
+      <div id="vVerdict_A"></div>
+      <dl>
+        <dt>Synth frequency</dt><dd id="stFreq_A">–</dd>
+        <dt>RFOUT A (J3)</dt><dd id="stA_A">–</dd>
+        <dt>RFOUT B (J4)</dt><dd id="stB_A">–</dd>
+        <dt>Mute until locked</dt><dd id="stMute_A">–</dd>
+        <dt>Loop</dt><dd id="stLoop_A">–</dd>
+        <dt>PLL lock</dt><dd id="stLock_A">–</dd>
+        <dt>Reference</dt><dd id="stRef_A">–</dd>
+        <dt>Phase moved</dt><dd id="stPhase_A">–</dd>
+        <dt>Registers R5…R0</dt><dd id="stRegs_A" class="mono">–</dd>
+      </dl>
+    </div>
+    <div class="box">
+      <h2>Board B (optional)</h2>
+      <div class="row">
+        <button id="conn_B">Connect…</button>
+        <button id="disc_B" disabled>Disconnect</button>
+      </div>
+      
+      <dl>
+        <dt>Firmware</dt><dd id="vRev_B">not connected</dd>
+        <dt>Protocol</dt><dd id="vProto_B">not connected</dd>
+      </dl>
+      <div id="vVerdict_B"></div>
+      <dl>
+        <dt>Synth frequency</dt><dd id="stFreq_B">–</dd>
+        <dt>RFOUT A (J3)</dt><dd id="stA_B">–</dd>
+        <dt>RFOUT B (J4)</dt><dd id="stB_B">–</dd>
+        <dt>Mute until locked</dt><dd id="stMute_B">–</dd>
+        <dt>Loop</dt><dd id="stLoop_B">–</dd>
+        <dt>PLL lock</dt><dd id="stLock_B">–</dd>
+        <dt>Reference</dt><dd id="stRef_B">–</dd>
+        <dt>Phase moved</dt><dd id="stPhase_B">–</dd>
+        <dt>Registers R5…R0</dt><dd id="stRegs_B" class="mono">–</dd>
+      </dl>
+    </div>
   </div>
-  <small>Plug the board in by USB first. Pick the FTDI port in the list the browser shows.
-  The board takes about 8 seconds to start after power-up.</small>
 </fieldset>
 
 <fieldset>
-  <legend>2. Board now</legend>
-  <dl>
-    <dt>Synth frequency</dt><dd id="stFreq">–</dd>
-    <dt>RFOUT A (J3)</dt><dd id="stA">–</dd>
-    <dt>RFOUT B (J4)</dt><dd id="stB">–</dd>
-    <dt>Mute until locked</dt><dd id="stMute">–</dd>
-    <dt>Loop</dt><dd id="stLoop">–</dd>
-    <dt>PLL lock</dt><dd id="stLock">–</dd>
-    <dt>Reference</dt><dd id="stRef">–</dd>
-    <dt>Registers R5…R0</dt><dd id="stRegs" class="mono">–</dd>
-  </dl>
-</fieldset>
-
-<fieldset>
-  <legend>3. Settings</legend>
+  <legend>Settings</legend>
+  <div class="row">
+    <b>Editing:</b>
+    <label><input type="radio" name="ed" id="edA" checked> Board A</label>
+    <label><input type="radio" name="ed" id="edB"> Board B</label>
+    <button id="copyAB" type="button">Copy A's settings to B</button>
+  </div>
 
   <h2>Frequency</h2>
   <div class="row">
@@ -156,21 +193,139 @@
     <b>Registers:</b> this page works out R0…R5 and sends them (R command)</label></div>
   <div class="row"><label><input type="radio" name="mode" id="modeF">
     <b>Frequency only:</b> the board works out its own registers (F and P commands;
-    sets RFOUT A power only, B and mute stay as they are)</label></div>
+    sets RFOUT A power only; B, mute and the test options below are not sent)</label></div>
 
-  <h2>What will be sent</h2>
+  <h2>What will be sent to the board being edited</h2>
   <dl>
     <dt>Solution</dt><dd id="pvSolution">–</dd>
     <dt>Registers R5…R0</dt><dd id="pvRegs" class="mono">–</dd>
   </dl>
+  <div id="pvWarn" class="warn"></div>
   <div id="pvNote"></div>
 
   <div class="row">
+    <label>Send to <select id="target">
+      <option value="A" selected>Board A</option>
+      <option value="B">Board B</option>
+      <option value="AB">both boards (each with its own settings)</option>
+    </select></label>
     <button id="apply" disabled>Set</button>
     <button id="save" disabled>Save as power-up default</button>
+    <label><input type="checkbox" id="force"> send even if the board already runs these settings</label>
   </div>
-  <small>Set changes the outputs now. Save keeps the board's current registers for the next
-  time it powers up.</small>
+  <small>Set changes the outputs now and relocks the PLL, which changes the output phase. A board
+  that is already running the same settings (for example after phase steps) is skipped unless the box
+  above is ticked. Save keeps the board's current registers for the next time it powers up.</small>
+</fieldset>
+
+<fieldset>
+  <legend>Test setups</legend>
+  <small>Everything here changes the settings of the board being edited above, is shown in the
+  preview first, and is sent only when you press Set. How to use these for each measurement:
+  <a href="TESTS.md">TESTS.md</a>.</small>
+
+  <details open>
+    <summary>Spur test: synthesizer options</summary>
+    <div class="row">
+      <label>Reference <select id="tRef">
+        <option value="" selected>as the board has it</option>
+        <option value="40">40 MHz on-board TCXO</option>
+        <option value="10">10 MHz external (J2)</option>
+      </select></label>
+      <label>Mode <select id="tMode">
+        <option value="auto" selected>automatic (integer-N when exact)</option>
+        <option value="int">integer-N: FRAC = 0, nearest INT</option>
+        <option value="frac">fractional-N settings</option>
+      </select></label>
+    </div>
+    <div class="row">
+      <label>R counter <input type="text" id="tR" class="n" inputmode="numeric" placeholder="auto" autocomplete="off"></label>
+      <span id="tPfd">–</span>
+    </div>
+    <div class="row">
+      <label>MOD <input type="text" id="tMod" class="n" inputmode="numeric" placeholder="auto" autocomplete="off"></label>
+      <button id="tModMax" type="button">Largest exact MOD</button>
+      <span id="tModInfo">–</span>
+    </div>
+    <div class="row">
+      <label>Noise mode <select id="tNoise">
+        <option value="0" selected>low noise</option>
+        <option value="3">low spur (dither on; MOD of 50 or more)</option>
+      </select></label>
+      <label>Charge pump current <select id="tCpc"></select></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="tCsr"> Cycle slip reduction</label>
+      <label>Lock detect function <select id="tLdf">
+        <option value="" selected>automatic</option>
+        <option value="0">0: 40 PFD cycles (fractional-N)</option>
+        <option value="1">1: 5 PFD cycles (integer-N)</option>
+      </select></label>
+      <label>Lock detect precision <select id="tLdp">
+        <option value="" selected>automatic</option>
+        <option value="0">0: 10 ns window</option>
+        <option value="1">1: 6 ns window</option>
+      </select></label>
+    </div>
+    <small id="tNote"></small>
+  </details>
+
+  <details open>
+    <summary>Spur test: integer-boundary spur</summary>
+    <dl>
+      <dt>Loop</dt><dd id="spLoop">–</dd>
+      <dt>Boundary spur offset</dt><dd id="spOffset">–</dd>
+      <dt>Reference (PFD) spur offset</dt><dd id="spPfd">–</dd>
+      <dt>Nearest boundary</dt><dd id="spBoundary">–</dd>
+    </dl>
+    <div class="row">
+      <button id="spOn" type="button">Put the synth on the boundary</button>
+      <label>or this far from it <input type="text" id="spDist" class="n" value="5000" inputmode="numeric" autocomplete="off"> Hz (at RF)</label>
+      <button id="spBelow" type="button">below</button>
+      <button id="spAbove" type="button">above</button>
+    </div>
+    <small>The boundary is where the VCO is an exact multiple of the PFD frequency, at the R the settings
+    now use. The buttons change the Operating frequency box; check the preview, then press Set.</small>
+  </details>
+
+  <details open>
+    <summary>Beat test: board B offset from board A</summary>
+    <div class="row">
+      <label>B = A + <input type="text" id="beatOffset" class="n" value="1000" inputmode="numeric" autocomplete="off"> Hz</label>
+      <button id="beatPrepare" type="button">Set up B from A</button>
+    </div>
+    <div id="beatOut">–</div>
+    <small>Copies A's settings to B with the operating frequency raised by the offset, so both boards
+    use the same options except MOD, which B leaves automatic so the offset comes out exact where it can. Pick "both boards" under Send to and press Set.</small>
+  </details>
+
+  <details open>
+    <summary>Quadrature test: same frequency, adjust the phase</summary>
+    <div class="row">
+      <button id="quadCopy" type="button">Make B the same as A</button>
+      <span id="quadOut">–</span>
+    </div>
+    <div class="row">
+      <label>Move phase of <select id="phBoard"><option value="A">Board A</option><option value="B" selected>Board B</option></select></label>
+      <button id="phBack" type="button">− coarse</button>
+      <button id="phBackF" type="button">− fine</button>
+      <button id="phFwdF" type="button">+ fine</button>
+      <button id="phFwd" type="button">+ coarse</button>
+    </div>
+    <div class="row">
+      <label>Fine step <input type="text" id="phFine" class="n" value="1" inputmode="numeric" autocomplete="off"> words</label>
+      <label>Coarse step <input type="text" id="phCoarse" class="n" value="1" inputmode="decimal" autocomplete="off"> ° at RF</label>
+      <label>Or move by <input type="text" id="phDirect" class="n" value="0" inputmode="decimal" autocomplete="off"> ° at RF</label>
+      <button id="phGo" type="button">Move</button>
+    </div>
+    <dl>
+      <dt>One phase word</dt><dd id="phWord">–</dd>
+      <dt>Finer steps</dt><dd id="phFiner">–</dd>
+      <dt>Moved since the last Set</dt><dd id="phTotal">–</dd>
+    </dl>
+    <small>Phase moves do not relock the PLL. Pressing Set, changing the frequency, or a reboot does,
+    and the phase is then different. Which sign leads depends on your cabling; use it only relatively.</small>
+  </details>
 </fieldset>
 
 <fieldset>
@@ -182,329 +337,62 @@
 <p><small>Commands and keys: <a id="keysLink" href="https://github.com/wa1hco/Synthesizer-VHF/blob/main/docs/KEYS.md">KEYS.md on GitHub</a>.
 Source: <a href="https://github.com/wa1hco/Synthesizer-VHF">wa1hco/Synthesizer-VHF</a>. GPL-3.0-or-later.</small></p>
 
+<script src="adf4351.js"></script>
 <script>
 'use strict';
 
-const PAGE_VERSION = '2';        // bump when the page changes in a way you could notice
+const PAGE_VERSION = '3';        // bump when the page changes in a way you could notice
 const EXPECTED_PROTO = 2;        // the firmware's PROTO= this page was written for
 const BAUD = 57600;
-const POWER_DBM = [-4, -1, 2, 5];
-const FOUT_MIN_HZ = 35000000n;   // ADF4351 with its output dividers
-const FOUT_MAX_HZ = 4294967295n; // the firmware keeps Fout in 32 bits
 const KEYS_BASE = 'https://github.com/wa1hco/Synthesizer-VHF/blob/';
+
+const {
+  POWER_DBM, buildRegisters, describeRegisters, boundaryHz, rfShiftWords, phaseChunks,
+  phaseRegisters, maxExactMod, formatRatio, formatMHz, dbmText, cpcMilliamps, wireRegisters, rLine,
+  parseMHz, computeLoHz, parseRegs,
+} = Adf4351;
 
 const $ = (id) => document.getElementById(id);
 
-// ---- ADF4351 register calculator -------------------------------------------
+// ---- Boards ----------------------------------------------------------------------
 //
-// A port of software/src/adf4351_calc.cpp, so the page and the firmware choose
-// the same R, INT, FRAC and MOD and build the same registers. BigInt keeps the
-// 64-bit arithmetic exact. Field names are the firmware's.
+// Two boards can be open at once. Each keeps its own serial port, command queue,
+// last V reply, and the settings shown in the form when it is the one being edited.
 
-const VCO_MIN = 2200000000n;
-const VCO_MAX = 4400000000n;
-const PRE_MAX = 3600000000n;     // above this the 8/9 prescaler is needed
-const PFD_FRAC = 32000000n;      // highest phase detector, fractional-N
-const PFD_INT = 45000000n;       // highest phase detector, integer-N
-const PFD_FLOOR = 125000n;       // lowest phase detector this loop uses
-const PLAN_REF_HZ = 10000000n;   // the firmware plans against 10 MHz ...
-const TCXO_HZ = 40000000n;
-const TCXO_R_MULT = 4;           // ... and multiplies R by 4 on the 40 MHz TCXO
-
-function gcd(a, b) {
-  while (b) { [a, b] = [b, a % b]; }
-  return a;
-}
-
-// Smallest output divider code c (0..6, divide by 2^c) that puts the VCO in range.
-function rfCode(fout) {
-  for (let c = 0; c <= 6; c++) {
-    const v = fout << BigInt(c);
-    if (v > VCO_MAX) return null;
-    if (v >= VCO_MIN) return { code: c, fvco: v };
-  }
-  return null;
-}
-
-// fvco * R = ip * fref + rem, with ip in 0..65535 and rem < fref.
-function quotRem(fvco, R, fref) {
-  const n = fvco * R;
-  const q = n / fref;
-  if (q > 65535n) return null;
-  return { ip: q, rem: n - q * fref };
-}
-
-// Closest p/q to rem/den with 1 <= q <= maxq; Farey neighbors bracket the target.
-function bestRatio(rem, den, maxq) {
-  let a = 0n, b = 1n, c = 1n, d = 1n;
-  if (!den || !rem || rem >= den || maxq < 1n) return [rem && den ? 1n : 0n, 1n];
-  while (b + d <= maxq) {
-    const p = a + c, q = b + d;
-    const left = rem * q, right = p * den;
-    if (left === right) return [p, q];
-    if (left < right) { c = p; d = q; } else { a = p; b = q; }
-  }
-  const abs = (x) => (x < 0n ? -x : x);
-  const eAB = abs(rem * b - a * den);
-  const eCD = abs(rem * d - c * den);
-  return eAB * d <= eCD * b ? [a, b] : [c, d];
-}
-
-// Band-select clock = (fref / R) / divider: low mode up to 125 kHz with divider
-// 1..255, high mode up to 500 kHz with divider 1..254.
-function bandDiv(fref, R) {
-  let low = (fref + 125000n * R - 1n) / (125000n * R);
-  if (low < 1n) low = 1n;
-  if (low <= 255n) return { div: Number(low), mode: 0 };
-  const high = (fref + 500000n * R - 1n) / (500000n * R);
-  if (high >= 1n && high <= 254n) return { div: Number(high), mode: 1 };
-  return null;
-}
-
-// Fields every register set has before the frequency and the outputs are chosen.
-// These are the firmware's InitFields() values.
-function defaultFields() {
+function defaultSettings() {
   return {
-    INT: 0, FRAC: 0, phase_adj: 0, prescaler: 0, phase: 1, MOD: 4095,
-    noise_mode: 0, muxout: 3, ref_doubler: 0, ref_by_2: 0, r_counter: 10, dbl_buf: 0,
-    charge_pump_current: 7, ldf: 1, ldp: 0, pd_polarity: 1, powerdown: 0,
-    cp_three_state: 0, counter_reset: 0,
-    band_sel_clk_mode: 0, abp: 0, chg_cancel: 0, cycle_slip_reduce: 0,
-    clk_div_mode: 0, clock_divider: 150,
-    feedback_sel: 0, rf_div_sel: 5, band_select_clkdiv: 4, vco_pwrdown: 0,
-    mute_till_ld: 0, aux_out_sel: 0, aux_out_ena: 1, aux_out_pwr: 3,
-    rf_out_ena: 1, rf_out_pwr: 3,
-    ld_pinmode: 1,
+    rf: '144.170', ifm: '0', high: false,
+    aEn: true, aPow: '3', bEn: true, bPow: '3', bSrc: '0', mute: false,
+    mode: 'reg',
+    ref: '', tmode: 'auto', tr: '', tmod: '', noise: '0', cpc: '', csr: false, ldf: '', ldp: '',
   };
 }
 
-// Choose R, INT, FRAC, MOD and the dividers for fout (BigInt Hz) against fref
-// (BigInt Hz). Returns the fields, or null when nothing fits.
-function calculateFields(fout, fref) {
-  const rc = rfCode(fout);
-  if (!rc) return null;
-  const { code, fvco } = rc;
-  const nmin = (fvco > PRE_MAX || fvco + fref > PRE_MAX) ? 75n : 23n;
-  let rHi = fref / PFD_FLOOR;
-  if (rHi > 1023n) rHi = 1023n;
-  const rCap = (65535n * fref) / fvco;
-  if (rCap < rHi) rHi = rCap;
-  let rLo = (fref + PFD_FRAC - 1n) / PFD_FRAC;
-  if (rLo < 1n) rLo = 1n;
-
-  let R = 0n, INT = 0n, FRAC = 0n, MOD = 2n;
-  let integerN = false;
-
-  // 1. Integer-N, when fvco / fref reduces to a small enough fraction.
-  const g = gcd(fvco, fref);
-  const a = fvco / g, b = fref / g;
-  if (b >= 1n && b <= rHi && a >= 1n && a <= 65535n) {
-    let k = a < nmin ? (nmin + a - 1n) / a : 1n;
-    const rmin = (fref + PFD_INT - 1n) / PFD_INT;
-    const kp = (rmin + b - 1n) / b;
-    if (kp > k) k = kp;
-    if (k >= 1n && k <= rHi / b && k <= 65535n / a) {
-      const rr = b * k, nn = a * k;
-      if (nn >= nmin && nn <= 65535n && fref <= PFD_INT * rr && bandDiv(fref, rr)) {
-        R = rr; INT = nn; integerN = true;
-      }
-    }
-  }
-
-  // 2. Fractional-N with an exact fraction: the smallest R that gives MOD <= 4095.
-  if (!R && rLo <= rHi) {
-    for (let rr = rLo; rr <= rHi; rr++) {
-      const qr = quotRem(fvco, rr, fref);
-      if (!qr || qr.ip < nmin || !qr.rem) continue;
-      const mod = fref / gcd(qr.rem, fref);
-      if (mod < 2n || mod > 4095n) continue;
-      if (fref > PFD_FRAC * rr || !bandDiv(fref, rr)) continue;
-      R = rr; INT = qr.ip; FRAC = qr.rem / (fref / mod); MOD = mod;
-      break;
-    }
-  }
-
-  // 3. No exact fraction: the closest one with MOD <= 4095 at the smallest R.
-  if (!R && rLo <= rHi) {
-    const qr = quotRem(fvco, rLo, fref);
-    if (qr && qr.ip >= nmin) {
-      let ip = qr.ip;
-      let [p, q] = bestRatio(qr.rem, fref, 4095n);
-      if (q <= 1n) {
-        if (p >= 1n && ip < 65535n) ip++;
-        p = 0n; q = 2n; integerN = true;
-      }
-      const lim = integerN ? PFD_INT : PFD_FRAC;
-      if (p < q && fref <= lim * rLo && bandDiv(fref, rLo)) {
-        R = rLo; INT = ip; FRAC = p; MOD = q;
-      }
-    }
-  }
-  if (!R) return null;
-
-  // Check the result the way the chip will see it.
-  const den = MOD * R;
-  const num = (INT * MOD + FRAC) * fref;
-  if (!den || num < VCO_MIN * den || num > VCO_MAX * den) return null;
-  const prescaler = num > PRE_MAX * den ? 1 : 0;
-  if (INT < (prescaler ? 75n : 23n)) return null;
-  const bs = bandDiv(fref, R);
-  if (!bs) return null;
-
-  const f = defaultFields();
-  f.INT = Number(INT);
-  f.FRAC = integerN ? 0 : Number(FRAC);
-  f.MOD = Number(MOD);
-  f.prescaler = prescaler;
-  f.phase_adj = 0;
-  f.phase = 1;
-  f.r_counter = Number(R);
-  f.ref_doubler = 0;
-  f.ref_by_2 = 0;
-  f.feedback_sel = 1;        // fundamental
-  f.rf_div_sel = code;
-  f.band_sel_clk_mode = bs.mode;
-  f.band_select_clkdiv = bs.div;
-  f.clk_div_mode = 0;
-  f.clock_divider = 0;
-  f.cycle_slip_reduce = 0;
-  const exact = integerN || f.FRAC === 0;
-  if (exact) f.FRAC = 0;
-  f.ldf = f.ldp = f.abp = f.chg_cancel = exact ? 1 : 0;
-  return f;
-}
-
-// Six register values, r[n] is Register n.
-function assembleRegisters(f) {
-  const bit = (v, s) => (v << s) >>> 0;
-  const r = [];
-  r[0] = bit(f.INT, 15) | bit(f.FRAC, 3);
-  r[1] = bit(f.phase_adj, 28) | bit(f.prescaler, 27) | bit(f.phase, 15) | bit(f.MOD, 3) | 1;
-  r[2] = bit(f.noise_mode, 29) | bit(f.muxout, 26) | bit(f.ref_doubler, 25) |
-         bit(f.ref_by_2, 24) | bit(f.r_counter, 14) | bit(f.dbl_buf, 13) |
-         bit(f.charge_pump_current, 9) | bit(f.ldf, 8) | bit(f.ldp, 7) |
-         bit(f.pd_polarity, 6) | bit(f.powerdown, 5) | bit(f.cp_three_state, 4) |
-         bit(f.counter_reset, 3) | 2;
-  r[3] = bit(f.band_sel_clk_mode, 23) | bit(f.abp, 22) | bit(f.chg_cancel, 21) |
-         bit(f.cycle_slip_reduce, 18) | bit(f.clk_div_mode, 15) | bit(f.clock_divider, 3) | 3;
-  r[4] = bit(f.feedback_sel, 23) | bit(f.rf_div_sel, 20) | bit(f.band_select_clkdiv, 12) |
-         bit(f.vco_pwrdown, 11) | bit(f.mute_till_ld, 10) | bit(f.aux_out_sel, 9) |
-         bit(f.aux_out_ena, 8) | bit(f.aux_out_pwr, 6) | bit(f.rf_out_ena, 5) |
-         bit(f.rf_out_pwr, 3) | 4;
-  r[5] = bit(f.ld_pinmode & 3, 22) | bit(3, 19) | 5;
-  return r.map((v) => v >>> 0);
-}
-
-function disassembleRegisters(r) {
-  const x = (v, shift, mask) => (v >>> shift) & mask;
+function makeBoard(name) {
   return {
-    INT: x(r[0], 15, 0xFFFF), FRAC: x(r[0], 3, 0xFFF),
-    phase_adj: x(r[1], 28, 1), prescaler: x(r[1], 27, 1), phase: x(r[1], 15, 0xFFF), MOD: x(r[1], 3, 0xFFF),
-    noise_mode: x(r[2], 29, 3), muxout: x(r[2], 26, 7), ref_doubler: x(r[2], 25, 1), ref_by_2: x(r[2], 24, 1),
-    r_counter: x(r[2], 14, 0x3FF), dbl_buf: x(r[2], 13, 1), charge_pump_current: x(r[2], 9, 0xF),
-    ldf: x(r[2], 8, 1), ldp: x(r[2], 7, 1), pd_polarity: x(r[2], 6, 1), powerdown: x(r[2], 5, 1),
-    cp_three_state: x(r[2], 4, 1), counter_reset: x(r[2], 3, 1),
-    band_sel_clk_mode: x(r[3], 23, 1), abp: x(r[3], 22, 1), chg_cancel: x(r[3], 21, 1),
-    cycle_slip_reduce: x(r[3], 18, 1), clk_div_mode: x(r[3], 15, 3), clock_divider: x(r[3], 3, 0xFFF),
-    feedback_sel: x(r[4], 23, 1), rf_div_sel: x(r[4], 20, 7), band_select_clkdiv: x(r[4], 12, 0xFF),
-    vco_pwrdown: x(r[4], 11, 1), mute_till_ld: x(r[4], 10, 1), aux_out_sel: x(r[4], 9, 1),
-    aux_out_ena: x(r[4], 8, 1), aux_out_pwr: x(r[4], 6, 3), rf_out_ena: x(r[4], 5, 1), rf_out_pwr: x(r[4], 3, 3),
-    ld_pinmode: x(r[5], 22, 3),
+    name,
+    port: null, reader: null, writer: null, connected: false,
+    pending: null, queue: Promise.resolve(), inFlight: 0, pollTimer: null,
+    firstStatus: true,
+    status: null, regs: null, desc: null, proto: null,
+    phaseDeg: 0,               // phase moved since the last tune, degrees at RF
+    settings: defaultSettings(),
+    plan: null,
   };
 }
 
-// The registers for a synthesizer frequency (BigInt Hz), reference (10 or 40
-// MHz) and output settings. Throws an Error with a message for the user.
-function buildRegisters(loHz, refMHz, outputs) {
-  const f = calculateFields(loHz, PLAN_REF_HZ);
-  if (!f) throw new Error('No register setting reaches ' + formatMHz(loHz) + '.');
-  if (refMHz === 40) f.r_counter *= TCXO_R_MULT;   // the firmware does the same
-  Object.assign(f, outputs);
-  return { fields: f, regs: assembleRegisters(f) };
-}
-
-// What a register set does, for display: the frequency the way the firmware
-// works it out (rounded down to a whole Hz), the loop numbers and the outputs.
-function describeRegisters(r, refMHz) {
-  const f = disassembleRegisters(r);
-  const fref = refMHz === 10 ? PLAN_REF_HZ : TCXO_HZ;
-  const rdiv = BigInt(f.r_counter * (1 + f.ref_by_2));
-  const d = { fields: f, hz: null, fvcoHz: null, fpfdHz: null, divider: 1 << f.rf_div_sel };
-  if (rdiv > 0n && f.MOD > 0) {
-    const n = BigInt(f.INT) * BigInt(f.MOD) + BigInt(f.FRAC);
-    const refIn = fref * BigInt(1 + f.ref_doubler);
-    d.fvcoHz = n * refIn / (rdiv * BigInt(f.MOD));
-    d.hz = f.feedback_sel ? n * refIn / (rdiv * BigInt(f.MOD) << BigInt(f.rf_div_sel))
-                          : n * refIn / (rdiv * BigInt(f.MOD));
-    d.fpfdHz = Number(refIn) / Number(rdiv);
-  }
-  return d;
-}
-
-// ---- Number formatting and input ---------------------------------------------
-
-function formatMHz(hz) {
-  const s = hz.toString().padStart(7, '0');
-  return s.slice(0, -6) + '.' + s.slice(-6) + ' MHz';
-}
-
-const hex8 = (v) => v.toString(16).toUpperCase().padStart(8, '0');
-
-// Registers as the R command and the V reply write them, R5 first.
-const wireRegisters = (regs) => [5, 4, 3, 2, 1, 0].map((n) => hex8(regs[n])).join(' ');
-
-// "144.170" -> 144170000n. Exact: no floating point, at most 6 decimals (1 Hz).
-function parseMHz(text, what) {
-  const t = text.trim().replace(',', '.');
-  if (!/^\d*\.?\d*$/.test(t) || t === '' || t === '.') {
-    throw new Error(what + ': enter a number in MHz.');
-  }
-  const [whole, frac = ''] = t.split('.');
-  if (frac.length > 6) throw new Error(what + ': 1 Hz is the finest step, so at most 6 decimals.');
-  return BigInt(whole || '0') * 1000000n + BigInt(frac.padEnd(6, '0'));
-}
-
-// LO = RF - IF for low-side injection, RF + IF for high-side injection.
-function computeLoHz(rfHz, ifHz, highSide) {
-  const lo = highSide ? rfHz + ifHz : rfHz - ifHz;
-  if (lo < FOUT_MIN_HZ || lo > FOUT_MAX_HZ) {
-    throw new Error('The synthesizer frequency, ' + (lo < 0n ? '−' + formatMHz(-lo) : formatMHz(lo)) +
-      ', is outside 35 to 4294.967295 MHz.');
-  }
-  return lo;
-}
-
-// "00580005,00C501FC,..." from V (R5 first) -> [r0 ... r5], or null.
-function parseRegs(text) {
-  const parts = String(text || '').split(',');
-  if (parts.length !== 6 || !parts.every((p) => /^[0-9A-Fa-f]{1,8}$/.test(p))) return null;
-  return parts.map((p) => parseInt(p, 16) >>> 0).reverse();
-}
-
-const dbmText = (code) => (POWER_DBM[code] > 0 ? '+' : '−') + Math.abs(POWER_DBM[code]) + ' dBm';
-
-// ---- Page state ----------------------------------------------------------------
-
-let port = null;
-let reader = null;
-let writer = null;
-let connected = false;
-let pending = null;          // the command waiting for its OK or ERR line
-let queue = Promise.resolve();
-let inFlight = 0;
-let pollTimer = null;
-let firstStatus = true;
-
-let board = null;            // the last V reply: { status, regs, desc, proto }
-let plan = null;             // what Set would send, or null when the inputs are not valid
+const boards = { A: makeBoard('A'), B: makeBoard('B') };
+let editing = 'A';
+const edited = () => boards[editing];
+const el = (b, id) => $(id + '_' + b.name);
 
 // ---- Log and messages ------------------------------------------------------
 
-function log(text, kind) {
+function log(text, kind, b) {
   const box = $('log');
   const line = document.createElement('div');
   line.className = kind;
-  line.textContent = text;
+  line.textContent = (b ? '[' + b.name + '] ' : '') + text;
   box.appendChild(line);
   while (box.childNodes.length > 500) {
     box.removeChild(box.firstChild);
@@ -512,98 +400,110 @@ function log(text, kind) {
   box.scrollTop = box.scrollHeight;
 }
 
-function say(text, bad) {
+function say(text, bad, b) {
   const m = $('message');
-  if (m) { m.textContent = text; m.className = bad ? 'bad' : ''; }
-  log(text, bad ? 'bad' : 'note');
+  const full = (b ? 'Board ' + b.name + ': ' : '') + text;
+  if (m) { m.textContent = full; m.className = bad ? 'bad' : ''; }
+  log(text, bad ? 'bad' : 'note', b);
 }
 
 // ---- Serial plumbing -------------------------------------------------------
 
-function onLine(text) {
+function onLine(b, text) {
   const isOk = text.startsWith('OK ');
   if (isOk || text.startsWith('ERR ')) {
     if (isOk) {
-      showStatus(parseStatus(text));
+      showStatus(b, parseStatus(text));
     }
-    if (pending) {
-      clearTimeout(pending.timer);
-      const done = pending;
-      pending = null;
+    if (b.pending) {
+      clearTimeout(b.pending.timer);
+      const done = b.pending;
+      b.pending = null;
       done.resolve(text);
     }
     return;
   }
-  log(text, 'chatter');
+  log(text, 'chatter', b);
 }
 
-async function readLoop() {
+async function readLoop(b) {
   const decoder = new TextDecoder();
   let buffer = '';
   try {
     for (;;) {
-      const { value, done } = await reader.read();
+      const { value, done } = await b.reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       let i;
       while ((i = buffer.search(/[\r\n]/)) >= 0) {
         const text = buffer.slice(0, i);
         buffer = buffer.slice(i + 1);
-        if (text) onLine(text);
+        if (text) onLine(b, text);
       }
     }
   } catch (err) {
-    log('Serial read stopped: ' + err.message, 'bad');
+    log('Serial read stopped: ' + err.message, 'bad', b);
   }
-  await closePort();
+  await closePort(b);
 }
 
-async function closePort() {
-  connected = false;
-  clearInterval(pollTimer);
-  if (pending) {
-    clearTimeout(pending.timer);
-    pending.reject(new Error('disconnected'));
-    pending = null;
+async function closePort(b) {
+  b.connected = false;
+  clearInterval(b.pollTimer);
+  if (b.pending) {
+    clearTimeout(b.pending.timer);
+    b.pending.reject(new Error('disconnected'));
+    b.pending = null;
   }
-  try { reader.releaseLock(); } catch (e) { /* already released */ }
-  try { writer.releaseLock(); } catch (e) { /* already released */ }
-  try { await port.close(); } catch (e) { /* already closed */ }
-  port = reader = writer = null;
-  board = null;
-  setConnectedUi(false);
-  showVersions();
-  updatePlan();
-  log('Disconnected.', 'note');
+  try { b.reader.releaseLock(); } catch (e) { /* already released */ }
+  try { b.writer.releaseLock(); } catch (e) { /* already released */ }
+  try { await b.port.close(); } catch (e) { /* already closed */ }
+  b.port = b.reader = b.writer = null;
+  b.status = b.regs = b.desc = b.proto = null;
+  setConnectedUi(b);
+  showVersions(b);
+  updateAll();
+  log('Disconnected.', 'note', b);
 }
 
-// Send one command and wait for its OK or ERR line. Commands run one at a
-// time. A leading newline throws away any half-typed line on the board.
-function send(command, options) {
+// Send one command and wait for its OK or ERR line. Commands to a board run one
+// at a time. A leading newline throws away any half-typed line on the board.
+function send(b, command, options) {
   const opts = options || {};
   const run = async () => {
-    if (!connected) throw new Error('not connected');
-    if (!opts.quiet) log('> ' + command, 'tx');
+    if (!b.connected) throw new Error('not connected');
+    if (!opts.quiet) log('> ' + command, 'tx', b);
     const reply = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        pending = null;
+        b.pending = null;
         reject(new Error('no reply from the board'));
       }, opts.timeout || 5000);
-      pending = { resolve, reject, timer };
+      b.pending = { resolve, reject, timer };
     });
     reply.catch(() => {});
-    await writer.write(new TextEncoder().encode('\n' + command + '\n'));
+    await b.writer.write(new TextEncoder().encode('\n' + command + '\n'));
     const text = await reply;
-    if (!opts.quiet) log(text, text.startsWith('OK') ? 'ok' : 'bad');
+    if (!opts.quiet) log(text, text.startsWith('OK') ? 'ok' : 'bad', b);
     if (text.startsWith('ERR')) throw new Error(text.slice(4));
     return text;
   };
-  inFlight++;
-  const result = queue.then(run, run);
-  queue = result.catch(() => {});
-  result.catch(() => {}).finally(() => { inFlight--; });
+  b.inFlight++;
+  const result = b.queue.then(run, run);
+  b.queue = result.catch(() => {});
+  result.catch(() => {}).finally(() => { b.inFlight--; });
   return result;
 }
+
+async function command(b, text) {
+  try {
+    return await send(b, text);
+  } catch (err) {
+    say('The board said: ' + err.message, true, b);
+    throw err;
+  }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- Board status and versions -----------------------------------------------
 
@@ -616,76 +516,89 @@ function parseStatus(text) {
   return fields;
 }
 
-// Reference the board is using; 40 MHz TCXO is its power-up choice.
-const boardRefMHz = () => (board && board.status.REF === '10' ? 10 : 40);
+// Reference the board is using; the 40 MHz TCXO is its power-up choice.
+const boardRefMHz = (b) => (b.status && b.status.REF === '10' ? 10 : 40);
 
-function showStatus(s) {
+const fmtHz = (hz) => (hz >= 1e6 ? (hz / 1e6).toFixed(6) + ' MHz'
+  : hz >= 1e3 ? (hz / 1e3).toFixed(3) + ' kHz' : hz.toFixed(1) + ' Hz');
+const fmtDeg = (d) => (Math.abs(d) < 0.1 ? d.toPrecision(3) : d.toFixed(3)) + '°';
+
+function showStatus(b, s) {
   if (s.F === undefined) return;
   const regs = parseRegs(s.REGS);
   const proto = s.PROTO === undefined ? 1 : Number(s.PROTO);   // protocol 1 had no PROTO
-  board = { status: s, regs, proto, desc: regs ? describeRegisters(regs, s.REF === '10' ? 10 : 40) : null };
+  b.status = s;
+  b.regs = regs;
+  b.proto = proto;
+  b.desc = regs ? describeRegisters(regs, s.REF === '10' ? 10 : 40) : null;
 
   const hz = BigInt(s.F);
-  $('stFreq').textContent = formatMHz(hz);
-  $('stLock').textContent = s.LD === '1' ? 'locked' : 'not locked';
-  $('stRef').textContent = s.REF === '10' ? '10 MHz external (J2)' : '40 MHz on-board TCXO';
-  const d = board.desc;
+  el(b, 'stFreq').textContent = formatMHz(hz);
+  el(b, 'stLock').textContent = s.LD === '1' ? 'locked' : 'not locked';
+  el(b, 'stRef').textContent = s.REF === '10' ? '10 MHz external (J2)' : '40 MHz on-board TCXO';
+  const d = b.desc;
   if (d) {
     const f = d.fields;
     const out = (on, pwr) => (on ? 'on, ' + dbmText(pwr) : 'off');
-    $('stA').textContent = out(f.rf_out_ena, f.rf_out_pwr);
-    $('stB').textContent = out(f.aux_out_ena, f.aux_out_pwr) + (f.aux_out_ena
+    el(b, 'stA').textContent = out(f.rf_out_ena, f.rf_out_pwr);
+    el(b, 'stB').textContent = out(f.aux_out_ena, f.aux_out_pwr) + (f.aux_out_ena
       ? (f.aux_out_sel ? ', VCO fundamental' : ', divided output') : '');
-    $('stMute').textContent = f.mute_till_ld ? 'yes' : 'no';
-    $('stLoop').textContent = (f.FRAC === 0 ? 'integer-N' : 'fractional-N') +
+    el(b, 'stMute').textContent = f.mute_till_ld ? 'yes' : 'no';
+    el(b, 'stLoop').textContent = (f.FRAC === 0 ? 'integer-N' : 'fractional-N') +
       ', INT ' + f.INT + ', FRAC ' + f.FRAC + ', MOD ' + f.MOD + ', R ' + f.r_counter +
       ', phase detector ' + (d.fpfdHz / 1e6) + ' MHz, VCO ' + formatMHz(d.fvcoHz) +
-      ', output divider ' + d.divider;
-    $('stRegs').textContent = wireRegisters(regs);
+      ', output divider ' + d.divider + (f.noise_mode === 3 ? ', low spur mode' : '') +
+      (f.phase_adj ? ', phase adjust on' : '');
+    el(b, 'stRegs').textContent = wireRegisters(regs);
   } else {
-    $('stA').textContent = s.RF === '1' ? 'on, ' + dbmText(Number(s.P)) : 'off';
-    $('stB').textContent = 'not reported by this firmware';
-    $('stMute').textContent = 'not reported by this firmware';
-    $('stLoop').textContent = '–';
-    $('stRegs').textContent = 'not reported by this firmware';
+    el(b, 'stA').textContent = s.RF === '1' ? 'on, ' + dbmText(Number(s.P)) : 'off';
+    el(b, 'stB').textContent = 'not reported by this firmware';
+    el(b, 'stMute').textContent = 'not reported by this firmware';
+    el(b, 'stLoop').textContent = '–';
+    el(b, 'stRegs').textContent = 'not reported by this firmware';
   }
-  showVersions();
+  showVersions(b);
+  showPhaseMoved(b);
 
-  if (firstStatus) {
-    firstStatus = false;
-    $('rf').value = formatMHz(hz).replace(' MHz', '').replace(/\.?0+$/, '');  // the LO; IF stays 0
-    $('if').value = '0';
+  if (b.firstStatus) {
+    b.firstStatus = false;
+    const st = b.settings;
+    st.rf = formatMHz(hz).replace(' MHz', '').replace(/\.?0+$/, '');   // the LO; IF stays 0
+    st.ifm = '0';
     if (d) {
       const f = d.fields;
-      $('aEn').checked = !!f.rf_out_ena;
-      $('aPow').value = String(f.rf_out_pwr);
-      $('bEn').checked = !!f.aux_out_ena;
-      $('bPow').value = String(f.aux_out_pwr);
-      $('bSrc').value = String(f.aux_out_sel);
-      $('mute').checked = !!f.mute_till_ld;
+      st.aEn = !!f.rf_out_ena; st.aPow = String(f.rf_out_pwr);
+      st.bEn = !!f.aux_out_ena; st.bPow = String(f.aux_out_pwr);
+      st.bSrc = String(f.aux_out_sel); st.mute = !!f.mute_till_ld;
+      st.noise = String(f.noise_mode);
+      st.cpc = f.charge_pump_current === 7 ? '' : String(f.charge_pump_current);
+      st.csr = !!f.cycle_slip_reduce;
     } else {
-      $('aPow').value = String(Number(s.P));
+      st.aPow = String(Number(s.P));
     }
-    setModeForFirmware();
+    st.mode = b.proto < 2 ? 'f' : 'reg';
+    if (b === edited()) loadForm(b);
   }
-  updatePlan();
+  updateAll();
 }
 
-function showVersions() {
-  $('vPage').textContent = 'version ' + PAGE_VERSION + ' (for firmware protocol ' + EXPECTED_PROTO + ')' +
-    (document.lastModified ? ', this copy last changed ' + document.lastModified : '');
-  const revBox = $('vRev');
-  const protoBox = $('vProto');
-  const verdict = $('vVerdict');
+function showVersions(b) {
+  const revBox = el(b, 'vRev');
+  const protoBox = el(b, 'vProto');
+  const verdict = el(b, 'vVerdict');
   revBox.textContent = '';
   verdict.textContent = '';
   verdict.className = '';
-  if (!board) {
+  if (b === boards.A) {
+    $('vPage').textContent = 'version ' + PAGE_VERSION + ' (for firmware protocol ' + EXPECTED_PROTO + ')' +
+      (document.lastModified ? ', this copy last changed ' + document.lastModified : '');
+  }
+  if (!b.status) {
     revBox.textContent = 'not connected';
     protoBox.textContent = 'not connected';
     return;
   }
-  const rev = String(board.status.REV || '');
+  const rev = String(b.status.REV || '');
   const clean = rev.replace(/-dirty$/, '');
   if (/^[0-9a-f]{4,40}$/.test(clean)) {
     const a = document.createElement('a');
@@ -693,49 +606,68 @@ function showVersions() {
     a.textContent = rev;
     revBox.appendChild(a);
     revBox.appendChild(document.createTextNode(rev.endsWith('-dirty')
-      ? ' (built from uncommitted changes; key list for the nearest commit)'
-      : ' (git revision; link is the key list for this firmware)'));
-    $('keysLink').href = a.href;
+      ? ' (built from uncommitted changes)' : ' (git revision)'));
+    if (b === boards.A) $('keysLink').href = a.href;
   } else {
     revBox.textContent = rev || '?';
   }
-  protoBox.textContent = board.status.PROTO === undefined
-    ? 'older than protocol 2 (no PROTO in its reply)' : 'protocol ' + board.proto;
-  if (board.proto === EXPECTED_PROTO) {
-    verdict.textContent = 'The page and the firmware speak the same protocol.';
+  protoBox.textContent = b.status.PROTO === undefined
+    ? 'older than protocol 2 (no PROTO in its reply)' : 'protocol ' + b.proto;
+  if (b.proto === EXPECTED_PROTO) {
+    verdict.textContent = 'Same protocol as the page.';
     verdict.className = 'good';
-  } else if (board.proto < EXPECTED_PROTO) {
-    verdict.textContent = 'This firmware is older than the page expects. It has no register command, ' +
-      'so only "Frequency only" works. Update the firmware to use the other settings.';
+  } else if (b.proto < EXPECTED_PROTO) {
+    verdict.textContent = 'Firmware older than the page expects: no register command, so only ' +
+      '"Frequency only" works. Update the firmware for the rest.';
     verdict.className = 'bad';
   } else {
-    verdict.textContent = 'This firmware is newer than the page (protocol ' + board.proto + ', page expects ' +
-      EXPECTED_PROTO + '). Reload the page to get the current version; some commands may differ.';
+    verdict.textContent = 'Firmware newer than the page (protocol ' + b.proto + ', page expects ' +
+      EXPECTED_PROTO + '). Reload the page; some commands may differ.';
     verdict.className = 'bad';
   }
 }
 
-async function poll() {
-  if (connected && inFlight === 0) {
-    send('V', { quiet: true, timeout: 2000 }).catch(() => {});
+function showPhaseMoved(b) {
+  el(b, 'stPhase').textContent = b.connected ? fmtDeg(b.phaseDeg) + ' at RF since the last Set' : '–';
+}
+
+async function poll(b) {
+  if (b.connected && b.inFlight === 0) {
+    send(b, 'V', { quiet: true, timeout: 2000 }).catch(() => {});
   }
 }
 
-// ---- Settings ------------------------------------------------------------------
+// ---- Settings form ---------------------------------------------------------------
+//
+// The form shows the settings of the board being edited. Each board keeps its own,
+// so switching the editor does not lose the other board's numbers.
 
-const registerMode = () => !$('modeF').checked;
+const TEXTS = [['rf', 'rf'], ['if', 'ifm'], ['tR', 'tr'], ['tMod', 'tmod']];
+const SELECTS = [['aPow', 'aPow'], ['bPow', 'bPow'], ['bSrc', 'bSrc'], ['tRef', 'ref'], ['tMode', 'tmode'],
+  ['tNoise', 'noise'], ['tCpc', 'cpc'], ['tLdf', 'ldf'], ['tLdp', 'ldp']];
+const CHECKS = [['aEn', 'aEn'], ['bEn', 'bEn'], ['mute', 'mute'], ['tCsr', 'csr']];
 
-// Without the R command only the frequency can be sent.
-function setModeForFirmware() {
-  const old = board && board.proto < 2;
-  $('modeReg').disabled = !!old;
-  if (old) $('modeF').checked = true;
-  for (const id of ['bEn', 'bPow', 'bSrc', 'mute']) {
-    $(id).disabled = !registerMode();
-  }
+function readForm() {
+  const s = edited().settings;
+  for (const [id, key] of TEXTS) s[key] = $(id).value;
+  for (const [id, key] of SELECTS) s[key] = $(id).value;
+  for (const [id, key] of CHECKS) s[key] = $(id).checked;
+  s.high = $('injHigh').checked;
+  s.mode = $('modeF').checked ? 'f' : 'reg';
 }
 
-function fillPowerMenus() {
+function loadForm(b) {
+  const s = b.settings;
+  for (const [id, key] of TEXTS) $(id).value = s[key];
+  for (const [id, key] of SELECTS) $(id).value = s[key];
+  for (const [id, key] of CHECKS) $(id).checked = s[key];
+  $('injHigh').checked = s.high;
+  $('injLow').checked = !s.high;
+  $('modeF').checked = s.mode === 'f';
+  $('modeReg').checked = s.mode !== 'f';
+}
+
+function fillMenus() {
   for (const id of ['aPow', 'bPow']) {
     const sel = $(id);
     POWER_DBM.forEach((_, code) => {
@@ -746,173 +678,493 @@ function fillPowerMenus() {
     });
     sel.value = '3';
   }
+  const cpc = $('tCpc');
+  const first = document.createElement('option');
+  first.value = '';
+  first.textContent = 'firmware default (code 7)';
+  cpc.appendChild(first);
+  for (let code = 0; code < 16; code++) {
+    const o = document.createElement('option');
+    o.value = String(code);
+    o.textContent = 'code ' + code + ': ' + cpcMilliamps(code).toFixed(2) + ' mA' +
+      (code === 3 ? ' (loop design value at a 10 MHz PFD)' : '');
+    cpc.appendChild(o);
+  }
+  cpc.value = '';
 }
 
-function outputSettings() {
+// ---- Plans: what each board would be sent -------------------------------------------
+
+const wholeNumber = (text, what, lo, hi) => {
+  const t = text.trim();
+  if (!/^\d+$/.test(t) || Number(t) < lo || Number(t) > hi) {
+    throw new Error(what + ': a whole number from ' + lo + ' to ' + hi + '.');
+  }
+  return Number(t);
+};
+
+function tuningOf(s) {
+  const blank = (t) => t.trim() === '';
   return {
-    rf_out_ena: $('aEn').checked ? 1 : 0,
-    rf_out_pwr: Number($('aPow').value),
-    aux_out_ena: $('bEn').checked ? 1 : 0,
-    aux_out_pwr: Number($('bPow').value),
-    aux_out_sel: Number($('bSrc').value),
-    mute_till_ld: $('mute').checked ? 1 : 0,
+    r: blank(s.tr) ? null : wholeNumber(s.tr, 'R counter', 1, 1023),
+    mode: s.tmode,
+    mod: blank(s.tmod) ? null : wholeNumber(s.tmod, 'MOD', 2, 4095),
+    noise_mode: Number(s.noise),
+    cpc: s.cpc === '' ? null : Number(s.cpc),
+    csr: s.csr ? 1 : 0,
+    ldf: s.ldf === '' ? null : Number(s.ldf),
+    ldp: s.ldp === '' ? null : Number(s.ldp),
   };
 }
 
-// Recalculate what Set would send from the current inputs and show it.
-function updatePlan() {
-  setModeForFirmware();
+// Work out what would be sent for one board's settings. Never throws.
+function planFor(b) {
+  const s = b.settings;
+  try {
+    const refMHz = s.ref ? Number(s.ref) : boardRefMHz(b);
+    const rfHz = parseMHz(s.rf, 'Operating frequency');
+    const ifHz = s.ifm.trim() === '' ? 0n : parseMHz(s.ifm, 'IF frequency');
+    const loHz = computeLoHz(rfHz, ifHz, s.high);
+    const outputs = {
+      rf_out_ena: s.aEn ? 1 : 0, rf_out_pwr: Number(s.aPow),
+      aux_out_ena: s.bEn ? 1 : 0, aux_out_pwr: Number(s.bPow),
+      aux_out_sel: Number(s.bSrc), mute_till_ld: s.mute ? 1 : 0,
+    };
+    const built = buildRegisters(loHz, refMHz, outputs, tuningOf(s));
+    return { ok: true, loHz, rfHz, ifHz, refMHz, built, wire: wireRegisters(built.regs) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+const loText = (p) => formatMHz(p.loHz) + (p.ifHz === 0n ? '' :
+  '  (' + formatMHz(p.rfHz) + (p.rfHz < p.loHz ? ' + ' : ' − ') + formatMHz(p.ifHz) + ')');
+
+function updateAll() {
+  for (const b of Object.values(boards)) b.plan = planFor(b);
+  renderPreview();
+  renderSpur();
+  renderBeat();
+  renderPhase();
+  setButtons();
+}
+
+function setModeControls() {
+  const b = edited();
+  const old = b.proto !== null && b.proto < 2;
+  $('modeReg').disabled = !!old;
+  if (old) { $('modeF').checked = true; b.settings.mode = 'f'; }
+  const regMode = !$('modeF').checked;
+  for (const id of ['bEn', 'bPow', 'bSrc', 'mute']) $(id).disabled = !regMode;
+}
+
+function renderPreview() {
+  setModeControls();
+  const b = edited();
+  const p = b.plan;
   const note = $('pvNote');
   note.textContent = '';
   note.className = '';
-  plan = null;
-  try {
-    const rfHz = parseMHz($('rf').value, 'Operating frequency');
-    const ifText = $('if').value.trim();
-    const ifHz = ifText === '' ? 0n : parseMHz(ifText, 'IF frequency');
-    const loHz = computeLoHz(rfHz, ifHz, $('injHigh').checked);
-    $('lo').textContent = formatMHz(loHz) + (ifHz === 0n ? '' :
-      '  (' + formatMHz(rfHz) + ($('injHigh').checked ? ' + ' : ' − ') + formatMHz(ifHz) + ')');
-
-    const built = buildRegisters(loHz, boardRefMHz(), outputSettings());
-    const d = describeRegisters(built.regs, boardRefMHz());
-    const f = built.fields;
-    plan = { loHz, regs: built.regs, wire: wireRegisters(built.regs), desc: d };
-    $('pvSolution').textContent = (f.FRAC === 0 ? 'integer-N' : 'fractional-N') +
-      ', INT ' + f.INT + ', FRAC ' + f.FRAC + ', MOD ' + f.MOD + ', R ' + f.r_counter +
-      ', phase detector ' + (d.fpfdHz / 1e6) + ' MHz, VCO ' + formatMHz(d.fvcoHz) +
-      ', output divider ' + d.divider +
-      (connected ? '' : ' (reference assumed to be the 40 MHz TCXO until a board is connected)');
-    $('pvRegs').textContent = plan.wire;
-    if (board && board.regs && registerMode()) {
-      const same = plan.wire === wireRegisters(board.regs);
-      note.textContent = same ? 'The board is already running these registers.'
-                              : 'The board is running different registers. Press Set to send these.';
-      note.className = same ? 'good' : '';
-    }
-  } catch (err) {
+  $('pvWarn').textContent = '';
+  if (!p.ok) {
     $('lo').textContent = '–';
-    $('pvSolution').textContent = err.message;
+    $('pvSolution').textContent = p.error;
     $('pvRegs').textContent = '–';
-    note.textContent = err.message;
+    note.textContent = p.error;
     note.className = 'bad';
+    $('tPfd').textContent = '–';
+    $('tModInfo').textContent = '–';
+    return;
   }
-  $('apply').disabled = !(connected && plan);
+  const d = p.built.desc;
+  const f = p.built.fields;
+  $('lo').textContent = loText(p);
+  $('pvSolution').textContent = (f.FRAC === 0 ? 'integer-N' : 'fractional-N') +
+    ', INT ' + f.INT + ', FRAC ' + f.FRAC + ', MOD ' + f.MOD + ', R ' + f.r_counter +
+    ', phase detector ' + (d.fpfdHz / 1e6) + ' MHz, VCO ' + formatMHz(d.fvcoHz) +
+    ', output divider ' + d.divider + '. Frequency ' + (p.built.exact ? 'exact' : 'off by ' + p.built.errHz + ' Hz') +
+    '. Reference ' + p.refMHz + ' MHz' + (b.status ? '' : ' (assumed until a board is connected)') + '.';
+  $('pvRegs').textContent = p.wire;
+  $('pvWarn').textContent = p.built.warnings.join(' ');
+  $('tPfd').textContent = 'phase detector ' + (d.fpfdHz / 1e6) + ' MHz at R = ' + f.r_counter;
+  $('tModInfo').textContent = 'now MOD ' + f.MOD + ' (frequency steps of ' + fmtHz(d.fpfdHz / f.MOD / d.divider) +
+    ' at the output); largest exact: ' + maxExactMod(f.MOD) + ' (phase step ' + fmtDeg(360 / maxExactMod(f.MOD) / d.divider) + ' at RF)';
+  if (b.regs && !$('modeF').checked) {
+    const same = p.wire === wireRegisters(b.regs);
+    note.textContent = same ? 'The board is already running these registers.'
+                            : 'The board is running different registers. Press Set to send these.';
+    note.className = same ? 'good' : '';
+  }
+}
+
+// ---- Spur helper -------------------------------------------------------------------
+
+function renderSpur() {
+  const p = edited().plan;
+  const ids = ['spLoop', 'spOffset', 'spPfd', 'spBoundary'];
+  if (!p.ok) { for (const id of ids) $(id).textContent = '–'; return; }
+  const d = p.built.desc;
+  const f = d.fields;
+  const sp = d.spur;
+  $('spLoop').textContent = 'VCO ' + formatMHz(d.fvcoHz) + ' = ' + f.INT + (f.FRAC ? ' + ' + f.FRAC + '/' + f.MOD : '') +
+    ' × ' + fmtHz(d.fpfdHz) + ', then ÷ ' + d.divider;
+  $('spOffset').textContent = f.FRAC === 0
+    ? 'none: the VCO is exactly on a multiple of the phase detector frequency (FRAC = 0)'
+    : fmtHz(sp.vcoOffsetHz) + ' at the VCO, ' + fmtHz(sp.rfOffsetHz) + ' at the output (' +
+      Math.abs(sp.wrappedFraction).toFixed(4) + ' of a PFD step from N = ' + sp.boundaryN + ')';
+  $('spPfd').textContent = fmtHz(sp.pfdSpurRfHz) + ' at the output (phase detector ÷ output divider)';
+  $('spBoundary').textContent = formatMHz(boundaryHz(d)) + ' (N = ' + sp.boundaryN + ')';
+}
+
+// Move the operating frequency so the synthesizer lands `offsetHz` from the boundary.
+function placeNearBoundary(offsetHz) {
+  const b = edited();
+  const p = b.plan;
+  if (!p.ok) { say('Fix the frequency first.', true, b); return; }
+  const lo = boundaryHz(p.built.desc) + BigInt(offsetHz);
+  const rf = b.settings.high ? lo - p.ifHz : lo + p.ifHz;   // RF = LO + IF for low-side, LO - IF for high-side
+  if (rf < 0n) { say('That would put the operating frequency below zero.', true, b); return; }
+  b.settings.rf = formatRatio(rf, 1000000n, 6).replace(/\.?0+$/, '');
+  loadForm(b);
+  updateAll();
+}
+
+function placeButton(sign) {
+  let dist;
+  try { dist = wholeNumber($('spDist').value, 'Distance', 0, 100000000); } catch (err) { say(err.message, true, edited()); return; }
+  placeNearBoundary(sign * dist);
+}
+
+// ---- Beat and quadrature setups --------------------------------------------------------
+
+function renderBeat() {
+  const out = $('beatOut');
+  const pa = boards.A.plan, pb = boards.B.plan;
+  if (!pa.ok || !pb.ok) { out.textContent = 'Needs a valid frequency for both boards.'; renderQuad(); return; }
+  const da = pa.built.desc, db = pb.built.desc;
+  const num = db.freq.num * da.freq.den - da.freq.num * db.freq.den;
+  const den = da.freq.den * db.freq.den;
+  const exactText = (p) => (p.built.exact ? 'exact' : 'off by ' + p.built.errHz + ' Hz');
+  out.textContent = 'A ' + formatRatio(da.freq.num, da.freq.den, 3) + ' Hz (' + exactText(pa) + '), B ' +
+    formatRatio(db.freq.num, db.freq.den, 3) + ' Hz (' + exactText(pb) + '). Beat B − A: ' +
+    formatRatio(num, den, 3) + ' Hz.';
+  renderQuad();
+}
+
+function prepareBeat() {
+  let offset;
+  try { offset = BigInt(wholeNumber($('beatOffset').value, 'Offset', 0, 100000000)); } catch (err) { say(err.message, true); return; }
+  readForm();
+  const a = boards.A.settings;
+  const pa = boards.A.plan;
+  if (!pa.ok) { say('Board A needs a valid frequency first.', true, boards.A); return; }
+  // B's MOD stays automatic, so the offset comes out exact wherever the settings allow it.
+  boards.B.settings = Object.assign({}, a, { tmod: '', rf: formatRatio(pa.rfHz + offset, 1000000n, 6).replace(/\.?0+$/, '') });
+  $('target').value = 'AB';
+  editing = 'B';
+  $('edB').checked = true; $('edA').checked = false;
+  loadForm(boards.B);
+  updateAll();
+}
+
+function copyAtoB() {
+  readForm();
+  boards.B.settings = Object.assign({}, boards.A.settings);
+  if (editing === 'B') loadForm(boards.B);
+  updateAll();
+}
+
+function renderQuad() {
+  const pa = boards.A.plan, pb = boards.B.plan;
+  const q = $('quadOut');
+  if (!pa.ok || !pb.ok) { q.textContent = 'Needs a valid frequency for both boards.'; return; }
+  const same = pa.built.desc.freq.num * pb.built.desc.freq.den === pb.built.desc.freq.num * pa.built.desc.freq.den;
+  q.textContent = same ? 'A and B settings give exactly the same frequency.'
+                       : 'A and B settings give different frequencies.';
+  q.className = same ? 'good' : 'bad';
+}
+
+function phaseBoard() { return boards[$('phBoard').value]; }
+
+function renderPhase() {
+  const b = phaseBoard();
+  const d = b.desc || (b.plan.ok ? b.plan.built.desc : null);
+  if (!d) {
+    $('phWord').textContent = '–'; $('phFiner').textContent = '–'; $('phTotal').textContent = '–';
+    return;
+  }
+  const f = d.fields;
+  $('phWord').textContent = fmtDeg(d.phase.stepVcoDeg) + ' at the VCO, ' + fmtDeg(d.phase.stepRfDeg) +
+    ' at the output (MOD ' + f.MOD + ', output divider ' + d.divider + '); ' + d.phase.wordsPerRfCycle +
+    ' words make a full output cycle';
+  const max = maxExactMod(f.MOD);
+  $('phFiner').textContent = max > f.MOD
+    ? 'MOD ' + max + ' keeps the same frequency and gives ' + fmtDeg(360 / max / d.divider) + ' at the output (use "Largest exact MOD", then Set)'
+    : 'MOD is already the largest exact value';
+  $('phTotal').textContent = b.connected ? fmtDeg(b.phaseDeg) + ' at the output' : 'board not connected';
+}
+
+// Move the output phase of a board by `words` phase words (signed), without relocking.
+// Each R write has phase adjust on, so the PLL does not redo band select, and R0 is
+// written last, which is what applies the word. A backward move is a forward move of
+// the rest of an output cycle. The last write parks the phase word at 0 so any later
+// R0 write adds nothing.
+async function movePhase(b, words) {
+  if (!b.connected || !b.regs || b.proto < 2) { say('Connect a board with the register command first.', true, b); return; }
+  const f = b.desc.fields;
+  const cycle = f.MOD * b.desc.divider;
+  const forward = ((words % cycle) + cycle) % cycle;
+  if (forward === 0) return;
+  try {
+    for (const chunk of phaseChunks(forward, f.MOD)) {
+      await send(b, rLine(phaseRegisters(b.regs, chunk)));
+    }
+    await send(b, rLine(phaseRegisters(b.regs, 0)));
+    b.phaseDeg += words * 360 / cycle;
+    b.phaseDeg = ((b.phaseDeg + 540) % 360) - 180;   // keep within -180..180
+    showPhaseMoved(b);
+    renderPhase();
+    say('Moved the phase by ' + fmtDeg(words * 360 / cycle) + ' at the output (' + words + ' words).', false, b);
+  } catch (err) {
+    say('Phase move failed: ' + err.message, true, b);
+  }
+}
+
+function fineWords() { return wholeNumber($('phFine').value, 'Fine step', 1, 100000); }
+
+function degreesToWords(deg) {
+  const b = phaseBoard();
+  const d = b.desc || (b.plan.ok ? b.plan.built.desc : null);
+  if (!d) throw new Error('No frequency set for this board.');
+  const cycle = d.fields.MOD * d.divider;
+  return Math.round(deg * cycle / 360);
+}
+
+function coarseWords() {
+  const deg = Number($('phCoarse').value.replace(',', '.'));
+  if (!Number.isFinite(deg) || deg <= 0) throw new Error('Coarse step: a positive number of degrees.');
+  return Math.max(1, degreesToWords(deg));
+}
+
+async function phaseStep(kind, sign) {
+  const b = phaseBoard();
+  try {
+    let words;
+    if (kind === 'fine') {
+      words = sign * fineWords();
+    } else if (kind === 'coarse') {
+      words = sign * coarseWords();
+    } else {
+      const deg = Number($('phDirect').value.replace(',', '.'));
+      if (!Number.isFinite(deg)) throw new Error('Move by: a number of degrees (negative moves back).');
+      words = degreesToWords(deg);
+    }
+    await movePhase(b, words);
+  } catch (err) {
+    say(err.message, true, b);
+  }
 }
 
 // ---- Buttons ---------------------------------------------------------------
 
-function setConnectedUi(on) {
-  $('connect').disabled = on || !('serial' in navigator);
-  $('disconnect').disabled = !on;
-  $('apply').disabled = !(on && plan);
-  $('save').disabled = !on;
-  if (!on) {
-    for (const id of ['stFreq', 'stA', 'stB', 'stMute', 'stLoop', 'stLock', 'stRef', 'stRegs']) {
-      $(id).textContent = '–';
+function setConnectedUi(b) {
+  el(b, 'conn').disabled = b.connected || !('serial' in navigator);
+  el(b, 'disc').disabled = !b.connected;
+  if (!b.connected) {
+    for (const id of ['stFreq', 'stA', 'stB', 'stMute', 'stLoop', 'stLock', 'stRef', 'stRegs', 'stPhase']) {
+      el(b, id).textContent = '–';
     }
   }
+  setButtons();
 }
 
-async function connect() {
+const targets = () => ($('target').value === 'AB' ? [boards.A, boards.B] : [boards[$('target').value]]);
+
+function setButtons() {
+  const t = targets();
+  $('apply').disabled = !t.every((b) => b.connected && b.plan && b.plan.ok);
+  $('save').disabled = !t.every((b) => b.connected);
+  const moving = phaseBoard();
+  const can = moving.connected && moving.proto >= 2;
+  for (const id of ['phBack', 'phBackF', 'phFwdF', 'phFwd', 'phGo']) $(id).disabled = !can;
+}
+
+async function connect(b) {
   try {
-    const options = $('showAll').checked ? {} : { filters: [{ usbVendorId: 0x0403 }] };  // FTDI
-    port = await navigator.serial.requestPort(options);
+    const options = { filters: [{ usbVendorId: 0x0403 }] };  // FTDI
+    b.port = await navigator.serial.requestPort(options);
   } catch (err) {
     return;  // the picker was closed without choosing a port
   }
   try {
-    await port.open({ baudRate: BAUD });
+    await b.port.open({ baudRate: BAUD });
   } catch (err) {
-    say('Could not open the port: ' + err.message + '. Is another program using it?', true);
-    port = null;
+    say('Could not open the port: ' + err.message + '. Is another program, or the other board, using it?', true, b);
+    b.port = null;
     return;
   }
-  reader = port.readable.getReader();
-  writer = port.writable.getWriter();
-  connected = true;
-  firstStatus = true;
-  setConnectedUi(true);
-  readLoop();
+  b.reader = b.port.readable.getReader();
+  b.writer = b.port.writable.getWriter();
+  b.connected = true;
+  b.firstStatus = true;
+  b.phaseDeg = 0;
+  setConnectedUi(b);
+  readLoop(b);
 
-  say('Connected. Waiting for the board…');
+  say('Connected. Waiting for the board…', false, b);
   let contact = false;
-  for (let attempt = 0; attempt < 8 && connected && !contact; attempt++) {
+  for (let attempt = 0; attempt < 8 && b.connected && !contact; attempt++) {
     try {
-      await send('V', { quiet: true, timeout: 2000 });
+      await send(b, 'V', { quiet: true, timeout: 2000 });
       contact = true;
     } catch (err) { /* the board may still be starting */ }
   }
-  if (!connected) return;
+  if (!b.connected) return;
   if (!contact) {
     say('No reply from the board. Check that this is the synthesizer and that its ' +
-        'firmware has the text commands (see KEYS.md).', true);
+        'firmware has the text commands (see KEYS.md).', true, b);
     return;
   }
-  say('Board found.');
-  pollTimer = setInterval(poll, 3000);
+  say('Board found.', false, b);
+  b.pollTimer = setInterval(() => poll(b), 3000);
 }
 
-async function disconnect() {
-  if (!connected) return;
-  clearInterval(pollTimer);
-  try { await reader.cancel(); } catch (err) { /* readLoop finishes the close */ }
+async function disconnect(b) {
+  if (!b.connected) return;
+  clearInterval(b.pollTimer);
+  try { await b.reader.cancel(); } catch (err) { /* readLoop finishes the close */ }
 }
 
-async function command(text) {
-  try {
-    return await send(text);
-  } catch (err) {
-    say('The board said: ' + err.message, true);
-    throw err;
+// Switch the board's reference with the 'r' key if it is not the one the plan uses.
+async function ensureReference(b, wantMHz) {
+  if (!b.status || boardRefMHz(b) === wantMHz) return true;
+  log('Switching the reference to ' + wantMHz + ' MHz (r key).', 'note', b);
+  await b.writer.write(new TextEncoder().encode('r'));
+  await sleep(1500);
+  await send(b, 'V', { timeout: 3000 });
+  if (boardRefMHz(b) !== wantMHz) {
+    say('The reference did not change to ' + wantMHz + ' MHz.', true, b);
+    return false;
   }
+  return true;
+}
+
+const withoutPhase = (regs) => [regs[0], regs[1] & ~((1 << 28) | (0xFFF << 15)), regs[2], regs[3], regs[4], regs[5]];
+
+async function applyBoard(b) {
+  const s = b.settings;
+  const p = b.plan;
+  if (!p.ok) { say(p.error, true, b); return; }
+  try {
+    if (s.mode !== 'f') {
+      if (!(await ensureReference(b, p.refMHz))) return;
+      const same = b.regs && withoutPhase(b.regs).every((v, i) => v === withoutPhase(p.built.regs)[i]);
+      if (same && !$('force').checked) {
+        say('Not sent: the board already runs these settings, and sending them again would relock the PLL ' +
+            'and change the output phase. Tick "send even if…" to do it anyway.', false, b);
+        return;
+      }
+      const reply = await command(b, 'R ' + p.wire);
+      const echoed = parseStatus(reply).REGS;
+      if (echoed !== p.wire.split(' ').join(',')) {
+        say('Sent, but the board reports different registers than were sent. Check the log.', true, b);
+        return;
+      }
+      b.phaseDeg = 0;
+      say('Set; the board confirmed the registers. Not saved yet; press Save to keep them for power-up.', false, b);
+    } else {
+      await command(b, 'F ' + p.loHz);
+      await command(b, 'P ' + s.aPow);
+      b.phaseDeg = 0;
+      say('Set. This is not saved yet; press Save to keep it for power-up.', false, b);
+    }
+    showPhaseMoved(b);
+    renderPhase();
+  } catch (err) { /* already reported */ }
 }
 
 async function apply() {
-  if (!plan) return;
-  try {
-    if (registerMode()) {
-      const reply = await command('R ' + plan.wire);
-      const echoed = parseStatus(reply).REGS;
-      if (echoed !== plan.wire.split(' ').join(',')) {
-        say('Sent, but the board reports different registers than were sent. Check the log.', true);
-        return;
-      }
-      say('Set; the board confirmed the registers. Not saved yet; press Save to keep them for power-up.');
-    } else {
-      await command('F ' + plan.loHz);
-      await command('P ' + $('aPow').value);
-      say('Set. This is not saved yet; press Save to keep it for power-up.');
-    }
-  } catch (err) { /* already reported */ }
+  readForm();
+  updateAll();
+  for (const b of targets()) await applyBoard(b);
 }
 
+// Saved registers are written again at power-up. With phase adjust on, the chip would
+// skip VCO band select and might not lock, so refuse until a normal Set has been sent.
 async function save() {
-  try {
-    await command('SAVE');
-    say('Saved as the power-up default.');
-  } catch (err) { /* already reported */ }
+  for (const b of targets()) {
+    if (b.desc && b.desc.fields.phase_adj) {
+      say('Not saved: phase adjust is on, and a board powered up with it skips VCO band select. ' +
+          'Press Set (which relocks) and then Save.', true, b);
+      continue;
+    }
+    try {
+      await command(b, 'SAVE');
+      say('Saved as the power-up default.', false, b);
+    } catch (err) { /* already reported */ }
+  }
 }
 
 // ---- Start-up --------------------------------------------------------------
 
-fillPowerMenus();
-showVersions();
-updatePlan();
+function onForm() {
+  readForm();
+  updateAll();
+}
+
+function selectEditing(name) {
+  readForm();
+  editing = name;
+  loadForm(edited());
+  updateAll();
+}
+
+fillMenus();
+loadForm(edited());
+for (const b of Object.values(boards)) {
+  showVersions(b);
+  el(b, 'conn').addEventListener('click', () => connect(b));
+  el(b, 'disc').addEventListener('click', () => disconnect(b));
+}
+for (const id of ['rf', 'if', 'tR', 'tMod']) {
+  $(id).addEventListener('input', onForm);
+}
 for (const id of ['rf', 'if']) {
-  $(id).addEventListener('input', updatePlan);
-  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && connected) apply(); });
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
 }
-for (const id of ['injLow', 'injHigh', 'aEn', 'aPow', 'bEn', 'bPow', 'bSrc', 'mute', 'modeReg', 'modeF']) {
-  $(id).addEventListener('change', updatePlan);
+for (const id of ['injLow', 'injHigh', 'aEn', 'aPow', 'bEn', 'bPow', 'bSrc', 'mute', 'modeReg', 'modeF',
+                  'tRef', 'tMode', 'tNoise', 'tCpc', 'tCsr', 'tLdf', 'tLdp']) {
+  $(id).addEventListener('change', onForm);
 }
+$('edA').addEventListener('change', () => selectEditing('A'));
+$('edB').addEventListener('change', () => selectEditing('B'));
+$('copyAB').addEventListener('click', copyAtoB);
+$('target').addEventListener('change', setButtons);
+$('phBoard').addEventListener('change', () => { renderPhase(); setButtons(); });
+$('tModMax').addEventListener('click', () => {
+  const p = edited().plan;
+  if (!p.ok) return;
+  edited().settings.tmod = String(maxExactMod(p.built.fields.MOD));
+  loadForm(edited());
+  updateAll();
+});
+$('spOn').addEventListener('click', () => placeNearBoundary(0));
+$('spBelow').addEventListener('click', () => placeButton(-1));
+$('spAbove').addEventListener('click', () => placeButton(1));
+$('beatPrepare').addEventListener('click', prepareBeat);
+$('quadCopy').addEventListener('click', copyAtoB);
+$('phBack').addEventListener('click', () => phaseStep('coarse', -1));
+$('phBackF').addEventListener('click', () => phaseStep('fine', -1));
+$('phFwdF').addEventListener('click', () => phaseStep('fine', 1));
+$('phFwd').addEventListener('click', () => phaseStep('coarse', 1));
+$('phGo').addEventListener('click', () => phaseStep('direct', 1));
 $('chatter').addEventListener('change', (e) => {
   $('log').classList.toggle('hide-chatter', !e.target.checked);
 });
-$('connect').addEventListener('click', connect);
-$('disconnect').addEventListener('click', disconnect);
 $('apply').addEventListener('click', apply);
 $('save').addEventListener('click', save);
+for (const b of Object.values(boards)) setConnectedUi(b);
+updateAll();
 
 if (!('serial' in navigator)) {
   const banner = $('banner');
@@ -920,12 +1172,11 @@ if (!('serial' in navigator)) {
   banner.textContent = 'This browser cannot talk to a serial port. Open this page in Chrome or Edge ' +
     '(Windows, Mac, Linux or ChromeOS). Firefox and Safari do not support Web Serial. ' +
     'Meanwhile the board still works from any serial terminal; see KEYS.md.';
-  setConnectedUi(false);
 } else if (!window.isSecureContext) {
   const banner = $('banner');
   banner.hidden = false;
   banner.textContent = 'Web Serial only works on an https:// page or a local file. Open this page from ' +
-    'GitHub Pages or from the downloaded file.';
+    'GitHub Pages or from the downloaded files.';
 }
 </script>
 </body>
