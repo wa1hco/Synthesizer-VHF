@@ -426,20 +426,20 @@ bool InitCmd(char * Token) {
   return false;
 }
 
+// The URL is stored in flash. GIT_REV is the short hash of the commit
+// that was built. If the tree was dirty, the printed version gets
+// "-dirty", but the URL stays on the clean hash.
+void PrintKeyHelp() {
+  Serial.print(F("keys: https://github.com/wa1hco/Synthesizer-VHF/blob/" GIT_REV "/docs/KEYS.md"));
+#if GIT_DIRTY
+  Serial.print(F(" "));
+  Serial.print(F(GIT_REV));
+  Serial.println(F("-dirty"));
+#else
+  Serial.println();
+#endif
+}
+
 void PrintHelp() {
-  Serial.println("This is help for the user interface.");
-  Serial.println("The user enters command and parameters, MCU echos after end of line");
-  Serial.println("Input is one line at a time");
-  Serial.println("Entry is case insensitive, with two exceptions");
-  Serial.println("Top level configuration commands: S(tep), R(TS), C(TS), T(imeout)"); 
-  Serial.println("Top level Info commands: D(isplay), Boot, Init, H(elp)");
-  Serial.println("  Display, print working configuration");
-  Serial.println("  Init, spelled out, initialize configuration to programmed defaults");
-  Serial.println("  Boot, spelled out, simulates power cycle");
-  Serial.println("  Help, print this text");
-  Serial.println("Changes are automatically written to EEPROM");
-  Serial.println("Examples...");
-  Serial.println("  'd', display configuration");
-  Serial.println("  'Init', case sensitive, spelled out, initialize to programmed defaults");
-  Serial.println("  'Boot', case Sensitive, spelled out, reboot using software reset");
+  PrintKeyHelp();
 } // PrintHelp

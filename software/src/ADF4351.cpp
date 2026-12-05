@@ -354,6 +354,8 @@ void setup() {
     assemble_registers();
     updateAllRegisters();
   }
+  Serial.println("ADF4351 Synthesizer, (c) wa1hco, V0.1, Creative Commons");
+  PrintKeyHelp();
 }
 
 char key, cwmode=0;
@@ -379,6 +381,13 @@ void loop() {
     Serial.println("rebooting into the bootloader");
     Serial.flush();
     _PROTECTED_WRITE(RSTCTRL.SWRR, 1);
+  }
+
+  // '?' prints the key-list URL for this firmware revision and does
+  // not retune, so a phase setting is left alone.
+  if (key == '?') {
+    PrintKeyHelp();
+    return;
   }
 
   // 'r' toggles the reference mux: 40 MHz TCXO (REF_SEL low) or 10 MHz on J2

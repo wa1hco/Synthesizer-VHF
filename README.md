@@ -85,22 +85,7 @@ The first boards need Optiboot installed over UPDI before the USB port can load 
 
 Scope loop TP1 is UPDI. TP6 is lock detect. Use the scope ground loop with the UPDI loop.
 
-The current firmware still speaks the as-built serial console at 57600 baud. Single keys change the output:
-
-| Key | Effect |
-| --- | --- |
-| `x` / `c` | −10 Hz / +10 Hz |
-| `s` / `d` | −100 Hz / +100 Hz |
-| `w` / `e` | −1 kHz / +1 kHz |
-| `2` / `3` | −10 kHz / +10 kHz |
-| `1` / `4` | −100 kHz / +100 kHz |
-| `5` / `6` | −10 MHz / +10 MHz |
-| `/` | toggle the RF output |
-| `m` | cycle the ADF4351 muxout setting |
-| `[` / `]` | −1 / +1 ADF4351 phase word |
-| `{` / `}` | −10 / +10 ADF4351 phase word |
-
-That console is the 25 MHz firmware. The hammond-1550Q behavior is the plan in `software/FIRMWARE-PLAN.md`.
+The firmware console is 57600 baud. Single keys change the output. The full key list, including the reference, bootloader, power, lock-detect, and phase-word keys, is in [`docs/KEYS.md`](docs/KEYS.md). The `?` key prints a GitHub URL to that page for the exact commit that was built.
 
 ## Older checkouts
 
