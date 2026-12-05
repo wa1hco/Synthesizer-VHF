@@ -1,6 +1,6 @@
 # Synthesizer-VHF
 
-An ADF4351 synthesizer, 35 MHz to 4.4 GHz, with an ATtiny3216-M and USB. This branch, `hammond-1550Q`, is the Hammond 1550Q version: the board is the lid of the box. Designed by Jeffrey Millar (WA1HCO).
+An ADF4351 synthesizer, 35 MHz to 4.4 GHz, with an ATtiny1616-M and USB. This branch, `hammond-1550Q`, is the Hammond 1550Q version: the board is the lid of the box. Designed by Jeffrey Millar (WA1HCO).
 
 The first board in this repository was built and sent to fab with a TCXO, two RF outputs, USB serial, and a 12 V input. SPI between the microcontroller and the PLL is wired to ordinary pins, and the firmware bit-bangs it. That built board is the `as-built` branch. `main` carries the later layout of that same board, including the four-layer stackup and the 50 ohm coplanar RF routes. `hammond-1550Q` is the new enclosure and a new 10 MHz reference chain. It has not been built. The previous lid design remains on `diecast-2x2`.
 
@@ -14,7 +14,7 @@ The synthesizer is an ADF4351. Its VCO covers 2.2–4.4 GHz, and the on-chip div
 
 The reference is an external 10 MHz on REF IN, shared when several boards must stay together. An on-board 10 MHz TCXO is the fallback. REF IN is 51 ohm and is squared before a 2:1 mux; the TCXO is squared the same way and is the other mux input. With no firmware, a pulldown on PA6 selects the TCXO. Firmware counts edges on PA5 to see that an external reference is present, then drives PA6 to select it. There is no ADF4002 and no REF OUT.
 
-The schematic controller value is ATtiny3216-M. The footprint is the ATtiny1616 VQFN-20, 3 mm by 3 mm. ATtiny3216-M is not sold in that package. The symbol is still ATtiny1616-M. Its description says 32 kB flash. ATtiny3226-MF fits this footprint and has 32 kB flash. It is not a hex drop-in. The firmware still builds for an ATtiny1616. An FT231X provides USB-C serial. The first program is Optiboot over UPDI on scope loop TP1. After that, a USB plug-in starts Optiboot. DTR through C13 does not. Lock detect is scope loop TP6. Mux, DBG1, DBG2, MCU 3.3 V, and a scope ground are the same kind of loop. Ground for a probe is that ground loop.
+The controller is an ATtiny1616-M (LCSC C507118, 16 kB flash) in the VQFN-20, 3 mm by 3 mm. The firmware builds for the ATtiny1616. ATtiny3226-MF fits this footprint and has 32 kB flash, but it is not a hex drop-in. An FT231X provides USB-C serial. The first program is Optiboot over UPDI on scope loop TP1. After that, a USB plug-in starts Optiboot. DTR through C13 does not. Lock detect is scope loop TP6. Mux, DBG1, DBG2, MCU 3.3 V, and a scope ground are the same kind of loop. Ground for a probe is that ground loop.
 
 Power is 5 V from USB. Three LP5907 regulators make 3.3 V. U10 is VREF for the reference chain. U8 is VVCO. U7 is VRF. FB2 feeds VDD from VRF. VDD supplies the controller, the FT231X VCCIO, and the ADF4351 DVDD and SDVDD pins.
 
