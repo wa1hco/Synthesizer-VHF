@@ -139,16 +139,54 @@ void PrintConfig() {
     b = (uint8_t) (reg[ii]      ); printBinary(b); Serial.print(" "); Serial.printHex(b); Serial.print(" ");
     Serial.println();
   } 
-  snprintf(Msg, 120, "      Fout %lu, Fpfd %lu", Fout, Fpfd);            Serial.println(Msg);
-  snprintf(Msg, 120, "Reg 0 INT       %d, FRAC   %d",  INT, FRAC);       Serial.println(Msg);
-  snprintf(Msg, 120, "Reg 1 prescaler %d, MOD    %d",  prescaler, MOD);  Serial.println(Msg);
-  snprintf(Msg, 120, "Reg 2 nm        %d, muxout %d, ref*2   %d, ref/2        %d, R       %d, cpc %d, ldf %d, ldp %d", 
-                           noise_mode, muxout, ref_doubler, ref_by_2, r_counter, charge_pump_current, ldf, ldp); Serial.println(Msg);
-  snprintf(Msg, 120, "Reg 3 bs_mode   %d, abp    %d, chg_cancel %d, clk_div %d",
-                           band_sel_clk_mode, abp, chg_cancel, clock_divider); Serial.println(Msg);
-  snprintf(Msg, 120, "Reg 4 rf_dev    %d, band_sel_div %d, mute_ld %d, aux %d, rf %d", 
-                           1<<rf_div_sel, band_select_clkdiv, mute_till_ld, aux_out_ena, rf_out_ena); Serial.println(Msg);
-  snprintf(Msg, 120, "Reg 5 ld_pinmode %d", ld_pinmode); Serial.println(Msg);
+  Serial.print("      Fout ");
+  Serial.print(Fout);
+  Serial.print(", Fpfd ");
+  Serial.println(Fpfd);
+  Serial.print("Reg 0 INT       ");
+  Serial.print(INT);
+  Serial.print(", FRAC   ");
+  Serial.println(FRAC);
+  Serial.print("Reg 1 prescaler ");
+  Serial.print(prescaler);
+  Serial.print(", MOD    ");
+  Serial.println(MOD);
+  Serial.print("Reg 2 nm        ");
+  Serial.print(noise_mode);
+  Serial.print(", muxout ");
+  Serial.print(muxout);
+  Serial.print(", ref*2   ");
+  Serial.print(ref_doubler);
+  Serial.print(", ref/2        ");
+  Serial.print(ref_by_2);
+  Serial.print(", R       ");
+  Serial.print(r_counter);
+  Serial.print(", cpc ");
+  Serial.print(charge_pump_current);
+  Serial.print(", ldf ");
+  Serial.print(ldf);
+  Serial.print(", ldp ");
+  Serial.println(ldp);
+  Serial.print("Reg 3 bs_mode   ");
+  Serial.print(band_sel_clk_mode);
+  Serial.print(", abp    ");
+  Serial.print(abp);
+  Serial.print(", chg_cancel ");
+  Serial.print(chg_cancel);
+  Serial.print(", clk_div ");
+  Serial.println(clock_divider);
+  Serial.print("Reg 4 rf_dev    ");
+  Serial.print(1 << rf_div_sel);
+  Serial.print(", band_sel_div ");
+  Serial.print(band_select_clkdiv);
+  Serial.print(", mute_ld ");
+  Serial.print(mute_till_ld);
+  Serial.print(", aux ");
+  Serial.print(aux_out_ena);
+  Serial.print(", rf ");
+  Serial.println(rf_out_ena);
+  Serial.print("Reg 5 ld_pinmode ");
+  Serial.println(ld_pinmode);
 
   // DEBUG
   Serial.print("CRC ");
@@ -173,8 +211,7 @@ void UserConfig() {
     PrintConfig();
     FlushLines();
     needCmdPrompt = false;
-    snprintf(Msg, 80, "%s", "Command list: freq, rf, aux, ...");
-    Serial.println(Msg);
+    Serial.println("Command list: freq, rf, aux, ...");
   }
 
   reader.poll();  // update the serial reader status
@@ -194,8 +231,11 @@ void UserConfig() {
 
   // try to read all the tokens that might be on line
   // no need to check for Token = NULL at this point
-  snprintf(Msg, 80, "User line '%s' len %d, ", Line, strlen(Line));
-  Serial.print(Msg);
+  Serial.print("User line '");
+  Serial.print(Line);
+  Serial.print("' len ");
+  Serial.print(strlen(Line));
+  Serial.print(", ");
 
   Tokens[0] = strtok(Line, " "); // first Token is handled differently
   for(TokenCnt = 1; TokenCnt < MAX_TOKENS_PER_LINE; TokenCnt++) {
@@ -214,8 +254,6 @@ void UserConfig() {
   if (strcmp(Tokens[0], "freq") == 0) {
     Fout = FreqCmd();
     // set variables from frequency
-    uint32_t GCD = b_gcd(Fout, Fref);
-    snprintf(Msg, 80, "FreqCmd: freq %ul, ref %ul, GCD %ul", Fout, Fref, GCD);
   }
   else if (strcmp(Tokens[0], "ref") == 0) {
     Serial.println("UserConfig: ref cmd");
@@ -237,8 +275,16 @@ void UserConfig() {
     PrintHelp();
   }
   else {
-    snprintf(Msg, 80, "invalid command, Token '%s', hex %x %x %x, len %d", Token, Token[0], Token[1], Token[2], strlen(Token));
-    Serial.println(Msg);
+    Serial.print("invalid command, Token '");
+    Serial.print(Token);
+    Serial.print("', hex ");
+    Serial.print(Token[0], HEX);
+    Serial.print(" ");
+    Serial.print(Token[1], HEX);
+    Serial.print(" ");
+    Serial.print(Token[2], HEX);
+    Serial.print(", len ");
+    Serial.println(strlen(Token));
   }
 } // UserConfig() 
 
@@ -264,8 +310,15 @@ uint32_t FreqCmd() {
     return false;
   }
   if (*endptr != '\0') {
-    snprintf(Msg, 80, "FreqCmd: Token %x, '%s', endptr %x, '%s', ", Token, endptr, endptr);
-    Serial.println(Msg);
+    Serial.print("FreqCmd: Token ");
+    Serial.print((uintptr_t)Token, HEX);
+    Serial.print(", '");
+    Serial.print(Token);
+    Serial.print("', endptr ");
+    Serial.print((uintptr_t)endptr, HEX);
+    Serial.print(", '");
+    Serial.print(endptr);
+    Serial.println("', ");
     return false;
   } 
   return ulFreq;
@@ -346,8 +399,10 @@ void FlushLines() {
   while (reader.available()) {
     char Line[reader.len()];
     reader.read(Line);
-    snprintf(Msg, 80, "FlushLines: Line %s, Len %d", Line, strlen(Line));
-    Serial.println(Msg);
+    Serial.print("FlushLines: Line ");
+    Serial.print(Line);
+    Serial.print(", Len ");
+    Serial.println(strlen(Line));
   }
 } // FlushLines()
 

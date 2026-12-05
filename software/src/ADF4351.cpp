@@ -16,7 +16,6 @@
 
 // debug
 
-char Msg[120];
 sConfig_t Config;
 
 // fPFD = REFIN * (1 + D) / (R * (1 + T))
@@ -233,12 +232,22 @@ bool calculate_fields() {
   }
   Fpfd = (r_counter == 0) ? 0 : (Fref / r_counter);
 
-  snprintf(Msg, 120,
-           "calculate_fields: %s Fout %lu Fpfd %lu INT %u R %u FRAC %u MOD %u div %u",
-           (FRAC == 0) ? "integer-N" : "fractional-N",
-           (unsigned long)Fout, (unsigned long)Fpfd,
-           INT, r_counter, FRAC, MOD, (unsigned)(1u << rf_div_sel));
-  Serial.println(Msg);
+  Serial.print("calculate_fields: ");
+  Serial.print((FRAC == 0) ? "integer-N" : "fractional-N");
+  Serial.print(" Fout ");
+  Serial.print(Fout);
+  Serial.print(" Fpfd ");
+  Serial.print(Fpfd);
+  Serial.print(" INT ");
+  Serial.print(INT);
+  Serial.print(" R ");
+  Serial.print(r_counter);
+  Serial.print(" FRAC ");
+  Serial.print(FRAC);
+  Serial.print(" MOD ");
+  Serial.print(MOD);
+  Serial.print(" div ");
+  Serial.println((unsigned)(1u << rf_div_sel));
   return true;
 }
 
@@ -247,9 +256,28 @@ void assemble_registers() {
   Adf4351Fields f;
   fields_from_globals(&f);
   adf4351_assemble(&f, reg);
-  snprintf(Msg, 80, "assemble_registers: INT %u, FRAC %u, R %u, reg[0] %lx",
-           INT, FRAC, r_counter, (unsigned long)reg[0]);
-  Serial.println(Msg);
+  Serial.print("assemble_registers: INT ");
+  Serial.print(INT);
+  Serial.print(", FRAC ");
+  Serial.print(FRAC);
+  Serial.print(", R ");
+  Serial.print(r_counter);
+  Serial.print(", reg[0] ");
+  // %lx: lowercase hex, no leading zeros
+  {
+    unsigned long v = (unsigned long)reg[0];
+    char buf[8];
+    uint8_t n = 0;
+    do {
+      uint8_t d = (uint8_t)(v & 0xF);
+      buf[n++] = (d < 10) ? (char)('0' + d) : (char)('a' + (d - 10));
+      v >>= 4;
+    } while (v != 0);
+    while (n > 0) {
+      Serial.write(buf[--n]);
+    }
+  }
+  Serial.println();
 }
 
 // fill in global variables from register fields

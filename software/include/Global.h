@@ -11,7 +11,6 @@
 
 // declare the global variables
 extern sConfig_t Config;
-extern char      Msg[];
 
 extern uint32_t  Fvco;                // vco out, input to rf_div_sel divider
 extern uint32_t  Fout;                // user setting
