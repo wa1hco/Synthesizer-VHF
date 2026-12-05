@@ -44,7 +44,7 @@ The firmware in this branch is still the as-built firmware. It assumes a 25 MHz 
 
 - `hardware/` — KiCad project (`Synthesizer-VHF.kicad_pro`), design rules, the phase-noise spreadsheet, and fabrication-toolkit options.
 - `hardware/libraries/` — project symbol and footprint libraries. See Libraries below.
-- `hardware/datasheets/` — component datasheets.
+- `hardware/datasheets/` — datasheets for parts on this board, indexed in [`hardware/datasheets/DATASHEETS.md`](hardware/datasheets/DATASHEETS.md).
 - `hardware/jlcpcb/` — fab outputs committed with the board (drill maps and the fabrication-toolkit database). New files generated into that directory are left untracked.
 - `software/` — PlatformIO firmware for the ATtiny1616. `src/` and `include/` are the firmware, `lib/` is for private libraries, and `algorithms/` holds the fractional-N notes.
 - `scripts/` — build, flash, and host-test launchers.
