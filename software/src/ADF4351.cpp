@@ -88,7 +88,7 @@ uint8_t  ld_pinmode;          //   2 bits, 0 low, 1 digital LD, 2 low, 3 high
 // Initialize the register fields in global variables
 void InitFields() {
   Fout                 =     144170000; // 144.170 MHz
-  Fref                 =      ADF4351_REF_HZ; // 10 MHz TCXO
+  Fref                 =      TCXO_REF_HZ; // 40 MHz TCXO selected at power-up
   // Register 0: VCO to PFD, divide by N, N = INT + FRAC/MOD 
   INT                  =      0;   // 16 bit integer  {23, 75} to 65535
   FRAC                 =      0;   // 12 bit fraction 0 to (MOD - 1)
@@ -226,6 +226,11 @@ bool calculate_fields() {
     return false;
   }
   fields_to_globals(&f);
+  // REF_SEL low = 40 MHz TCXO: scale R so the phase detector stays at 10 MHz.
+  if (digitalRead(RefSelPin) == LOW) {
+    r_counter *= TCXO_R_MULT;
+    Fref = TCXO_REF_HZ;
+  }
   Fpfd = (r_counter == 0) ? 0 : (Fref / r_counter);
 
   snprintf(Msg, 120,
@@ -346,6 +351,14 @@ void loop() {
     Serial.println("rebooting into the bootloader");
     Serial.flush();
     _PROTECTED_WRITE(RSTCTRL.SWRR, 1);
+  }
+
+  // 'r' toggles the reference mux: 40 MHz TCXO (REF_SEL low) or 10 MHz on J2
+  // (high). calculate_fields() below picks R to match.
+  if(key == 'r') {
+    uint8_t ext = !digitalRead(RefSelPin);
+    digitalWrite(RefSelPin, ext);
+    Serial.println(ext ? "reference: external 10 MHz on J2" : "reference: 40 MHz TCXO");
   }
 
   if(key =='x') Fout -= 10;
