@@ -252,33 +252,11 @@ bool calculate_fields() {
   return true;
 }
 
-// assemble register fields
+// assemble register fields; V reports the result as REGS
 void assemble_registers() {
   Adf4351Fields f;
   fields_from_globals(&f);
   adf4351_assemble(&f, reg);
-  Serial.print("assemble_registers: INT ");
-  Serial.print(INT);
-  Serial.print(", FRAC ");
-  Serial.print(FRAC);
-  Serial.print(", R ");
-  Serial.print(r_counter);
-  Serial.print(", reg[0] ");
-  // %lx: lowercase hex, no leading zeros
-  {
-    unsigned long v = (unsigned long)reg[0];
-    char buf[8];
-    uint8_t n = 0;
-    do {
-      uint8_t d = (uint8_t)(v & 0xF);
-      buf[n++] = (d < 10) ? (char)('0' + d) : (char)('a' + (d - 10));
-      v >>= 4;
-    } while (v != 0);
-    while (n > 0) {
-      Serial.write(buf[--n]);
-    }
-  }
-  Serial.println();
 }
 
 // fill in global variables from register fields
@@ -335,6 +313,49 @@ void updateAllRegisters() {
   //Serial.println(Fpfd);
 }
 
+// The reference the board is set to now: 40 MHz TCXO when REF_SEL is low.
+static uint32_t reference_hz() {
+  return (digitalRead(RefSelPin) == LOW) ? TCXO_REF_HZ : ADF4351_REF_HZ;
+}
+
+// Output frequency in Hz for a register set, or 0 when it is below
+// FOUT_MIN_HZ or too high for a uint32_t. Datasheet equations (3) and (4).
+static uint32_t frequency_of(const Adf4351Fields *f, uint32_t fref) {
+  uint32_t r = (uint32_t)f->r_counter * (1u + f->ref_by_2);
+  if (r == 0 || f->MOD == 0) {
+    return 0;
+  }
+  uint32_t n = (uint32_t)f->INT * f->MOD + f->FRAC;
+  uint32_t den = r * f->MOD;  // at most 2046 * 4095
+  if (f->feedback_sel) {
+    den <<= f->rf_div_sel;  // the loop is closed at the VCO
+  }
+  uint64_t hz = (uint64_t)n * (fref * (1u + f->ref_doubler)) / den;
+  return (hz >= FOUT_MIN_HZ && hz <= 0xFFFFFFFFULL) ? (uint32_t)hz : 0;
+}
+
+bool SetRegisters(const uint32_t r[6]) {
+  Adf4351Fields f;
+  adf4351_disassemble(r, &f);
+  uint32_t fref = reference_hz();
+  uint32_t hz = frequency_of(&f, fref);
+  if (hz == 0) {
+    return false;
+  }
+  for (uint8_t i = 0; i < 6; i++) {
+    reg[i] = r[i];
+  }
+  fields_to_globals(&f);
+  Fref = fref;
+  Fpfd = fref * (1u + f.ref_doubler) / ((uint32_t)f.r_counter * (1u + f.ref_by_2));
+  Fout = hz;
+  return true;
+}
+
+void WriteRegisters() {
+  updateAllRegisters();
+}
+
 void setup() {
   InitPins();    // initialize hardware pins.
   InitFields();  // initialize variables for register fields.
@@ -352,7 +373,9 @@ void setup() {
   // display global variable and register status
 
   bool saved = LoadBootSettings();  // else the compiled-in defaults stay
-  if (calculate_fields()) {
+  if (saved) {
+    updateAllRegisters();
+  } else if (calculate_fields()) {
     assemble_registers();
     updateAllRegisters();
   }
