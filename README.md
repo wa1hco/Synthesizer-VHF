@@ -85,7 +85,7 @@ The first boards need Optiboot installed over UPDI before the USB port can load 
 
 Scope loop TP1 is UPDI. TP6 is lock detect. Use the scope ground loop with the UPDI loop.
 
-The firmware console is 57600 baud. Single keys change the output. The full key list, including the reference, bootloader, power, lock-detect, and phase-word keys, is in [`docs/KEYS.md`](docs/KEYS.md). The `?` key prints a GitHub URL to that page for the exact commit that was built.
+The firmware console is 57600 baud. Single keys change the output. The full key list, including the reference, bootloader, power, lock-detect, and phase-word keys, is in [`docs/KEYS.md`](docs/KEYS.md). The `?` key prints a GitHub URL to that page for the exact commit that was built. The same page lists four line commands (`F <hz>`, `P <n>`, `SAVE`, `V`) for setting the frequency and power from a program and saving them as the power-up defaults. [`docs/index.html`](docs/index.html) is a setup page that uses them from Chrome or Edge over USB; it needs GitHub Pages switched on (branch `main`, folder `/docs`) to be served from the web.
 
 ## Older checkouts
 

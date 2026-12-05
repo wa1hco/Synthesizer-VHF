@@ -1,0 +1,421 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Synthesizer-VHF setup page. Talks to the board's USB serial port with the
+  Web Serial API (Chrome or Edge). One file, no build step, nothing is loaded
+  from the network. The commands it sends are listed in KEYS.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synthesizer-VHF setup</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.4 system-ui, sans-serif; max-width: 44rem; margin: 1.5rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  p.sub { margin-top: 0; opacity: 0.75; }
+  fieldset { border: 1px solid #8886; border-radius: 6px; margin: 1rem 0; padding: 0.6rem 0.9rem 0.9rem; }
+  legend { padding: 0 0.4rem; font-weight: 600; }
+  button, select, input { font: inherit; padding: 0.35rem 0.7rem; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  input[type=text] { width: 10rem; text-align: right; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.4rem 0; }
+  .presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
+  .presets button { padding: 0.25rem 0.6rem; }
+  dl { display: grid; grid-template-columns: 9rem 1fr; gap: 0.2rem 0.6rem; margin: 0.4rem 0; }
+  dt { opacity: 0.7; }
+  dd { margin: 0; }
+  #banner { padding: 0.6rem 0.9rem; border-radius: 6px; background: #c332; border: 1px solid #c33; margin: 1rem 0; }
+  #message { min-height: 1.4em; margin: 0.4rem 0; }
+  #message.bad { color: #c33; }
+  #log { height: 14rem; overflow-y: auto; border: 1px solid #8886; border-radius: 6px; padding: 0.4rem 0.6rem;
+         font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  #log .tx { color: #38c; }
+  #log .ok { color: #3a3; }
+  #log .bad { color: #c33; }
+  #log .note { opacity: 0.7; }
+  #log.hide-chatter .chatter { display: none; }
+  small { opacity: 0.75; }
+</style>
+</head>
+<body>
+
+<h1>Synthesizer-VHF setup</h1>
+<p class="sub">Set the output frequency and power over USB, and save them as the power-up defaults.</p>
+
+<div id="banner" hidden></div>
+<div id="message" aria-live="polite"></div>
+
+<fieldset>
+  <legend>1. Connect</legend>
+  <div class="row">
+    <button id="connect">Connect…</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <label><input type="checkbox" id="showAll"> show all serial ports</label>
+  </div>
+  <small>Plug the board in by USB first. Pick the FTDI port in the list the browser shows.
+  The board takes about 8 seconds to start after power-up.</small>
+</fieldset>
+
+<fieldset>
+  <legend>2. Board</legend>
+  <dl>
+    <dt>Frequency</dt><dd id="stFreq">–</dd>
+    <dt>Output power</dt><dd id="stPower">–</dd>
+    <dt>RF output</dt><dd id="stRf">–</dd>
+    <dt>PLL lock</dt><dd id="stLock">–</dd>
+    <dt>Reference</dt><dd id="stRef">–</dd>
+    <dt>Firmware</dt><dd id="stRev">–</dd>
+  </dl>
+</fieldset>
+
+<fieldset>
+  <legend>3. Set</legend>
+  <div class="row">
+    <label for="freq">Frequency</label>
+    <input type="text" id="freq" inputmode="decimal" value="144.170" autocomplete="off">
+    <span>MHz</span>
+    <label for="power">Power</label>
+    <select id="power">
+      <option value="0">−4 dBm</option>
+      <option value="1">−1 dBm</option>
+      <option value="2">+2 dBm</option>
+      <option value="3" selected>+5 dBm</option>
+    </select>
+  </div>
+  <div class="row">
+    <button id="apply" disabled>Set</button>
+    <button id="save" disabled>Save as power-up default</button>
+  </div>
+  <small>Set changes the output now. Save keeps the board's current frequency and power
+  for the next time it powers up.</small>
+
+  <h2>Transverter LO examples</h2>
+  <div class="presets" id="presets"></div>
+  <small>Examples only: LO = band − IF, with the oscillator below the band. Check your
+  transverter's real LO frequency and injection side. A button fills the Frequency box;
+  press Set to apply it.</small>
+</fieldset>
+
+<fieldset>
+  <legend>Log</legend>
+  <div class="row"><label><input type="checkbox" id="chatter"> show the board's register dump</label></div>
+  <div id="log" class="hide-chatter" aria-live="polite"></div>
+</fieldset>
+
+<p><small>Commands and keys: <a id="keysLink" href="https://github.com/wa1hco/Synthesizer-VHF/blob/main/docs/KEYS.md">KEYS.md on GitHub</a>.
+Source: <a href="https://github.com/wa1hco/Synthesizer-VHF">wa1hco/Synthesizer-VHF</a>. GPL-3.0-or-later.</small></p>
+
+<script>
+'use strict';
+
+const BAUD = 57600;
+const POWER_DBM = [-4, -1, 2, 5];
+const FOUT_MIN_HZ = 35000000;
+const FOUT_MAX_HZ = 4294967295;
+const KEYS_BASE = 'https://github.com/wa1hco/Synthesizer-VHF/blob/';
+
+const $ = (id) => document.getElementById(id);
+
+let port = null;
+let reader = null;
+let writer = null;
+let connected = false;
+let pending = null;          // the command waiting for its OK or ERR line
+let queue = Promise.resolve();
+let inFlight = 0;
+let pollTimer = null;
+let firstStatus = true;
+
+// ---- Log and messages ------------------------------------------------------
+
+function log(text, kind) {
+  const box = $('log');
+  const line = document.createElement('div');
+  line.className = kind;
+  line.textContent = text;
+  box.appendChild(line);
+  while (box.childNodes.length > 500) {
+    box.removeChild(box.firstChild);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function say(text, bad) {
+  const m = $('message');
+  if (m) { m.textContent = text; m.className = bad ? 'bad' : ''; }
+  log(text, bad ? 'bad' : 'note');
+}
+
+// ---- Serial plumbing -------------------------------------------------------
+
+function onLine(text) {
+  const isOk = text.startsWith('OK ');
+  if (isOk || text.startsWith('ERR ')) {
+    if (isOk) {
+      showStatus(parseStatus(text));
+    }
+    if (pending) {
+      clearTimeout(pending.timer);
+      const done = pending;
+      pending = null;
+      done.resolve(text);
+    }
+    return;
+  }
+  log(text, 'chatter');
+}
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buffer.search(/[\r\n]/)) >= 0) {
+        const text = buffer.slice(0, i);
+        buffer = buffer.slice(i + 1);
+        if (text) onLine(text);
+      }
+    }
+  } catch (err) {
+    log('Serial read stopped: ' + err.message, 'bad');
+  }
+  await closePort();
+}
+
+async function closePort() {
+  connected = false;
+  clearInterval(pollTimer);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pending.reject(new Error('disconnected'));
+    pending = null;
+  }
+  try { reader.releaseLock(); } catch (e) { /* already released */ }
+  try { writer.releaseLock(); } catch (e) { /* already released */ }
+  try { await port.close(); } catch (e) { /* already closed */ }
+  port = reader = writer = null;
+  setConnectedUi(false);
+  log('Disconnected.', 'note');
+}
+
+// Send one command and wait for its OK or ERR line. Commands run one at a
+// time. A leading newline throws away any half-typed line on the board.
+function send(command, options) {
+  const opts = options || {};
+  const run = async () => {
+    if (!connected) throw new Error('not connected');
+    if (!opts.quiet) log('> ' + command, 'tx');
+    const reply = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending = null;
+        reject(new Error('no reply from the board'));
+      }, opts.timeout || 5000);
+      pending = { resolve, reject, timer };
+    });
+    reply.catch(() => {});
+    await writer.write(new TextEncoder().encode('\n' + command + '\n'));
+    const text = await reply;
+    if (!opts.quiet) log(text, text.startsWith('OK') ? 'ok' : 'bad');
+    if (text.startsWith('ERR')) throw new Error(text.slice(4));
+    return text;
+  };
+  inFlight++;
+  const result = queue.then(run, run);
+  queue = result.catch(() => {});
+  result.catch(() => {}).finally(() => { inFlight--; });
+  return result;
+}
+
+// ---- Board status ----------------------------------------------------------
+
+function parseStatus(text) {
+  const fields = {};
+  for (const part of text.split(' ').slice(1)) {
+    const eq = part.indexOf('=');
+    if (eq > 0) fields[part.slice(0, eq)] = part.slice(eq + 1);
+  }
+  return fields;
+}
+
+function showStatus(s) {
+  if (s.F === undefined) return;
+  const hz = Number(s.F);
+  $('stFreq').textContent = (hz / 1e6).toFixed(6) + ' MHz';
+  const dbm = POWER_DBM[Number(s.P)];
+  $('stPower').textContent = dbm === undefined ? '?' : (dbm > 0 ? '+' : '') + dbm + ' dBm';
+  $('stRf').textContent = s.RF === '1' ? 'on' : 'off';
+  $('stLock').textContent = s.LD === '1' ? 'locked' : 'not locked';
+  $('stRef').textContent = s.REF === '10' ? '10 MHz external (J2)' : '40 MHz on-board TCXO';
+
+  const rev = String(s.REV || '');
+  const revBox = $('stRev');
+  revBox.textContent = '';
+  const clean = rev.replace(/-dirty$/, '');
+  if (/^[0-9a-f]{4,40}$/.test(clean)) {
+    const a = document.createElement('a');
+    a.href = KEYS_BASE + clean + '/docs/KEYS.md';
+    a.textContent = rev;
+    revBox.appendChild(a);
+    revBox.appendChild(document.createTextNode(' (key list for this firmware)'));
+    $('keysLink').href = a.href;
+  } else {
+    revBox.textContent = rev || '?';
+  }
+
+  if (firstStatus) {
+    firstStatus = false;
+    $('freq').value = String(hz / 1e6);
+    $('power').value = String(Number(s.P));
+  }
+}
+
+async function poll() {
+  if (connected && inFlight === 0) {
+    send('V', { quiet: true, timeout: 2000 }).catch(() => {});
+  }
+}
+
+// ---- Buttons ---------------------------------------------------------------
+
+function setConnectedUi(on) {
+  $('connect').disabled = on || !('serial' in navigator);
+  $('disconnect').disabled = !on;
+  $('apply').disabled = !on;
+  $('save').disabled = !on;
+  if (!on) {
+    for (const id of ['stFreq', 'stPower', 'stRf', 'stLock', 'stRef', 'stRev']) {
+      $(id).textContent = '–';
+    }
+  }
+}
+
+async function connect() {
+  try {
+    const options = $('showAll').checked ? {} : { filters: [{ usbVendorId: 0x0403 }] };  // FTDI
+    port = await navigator.serial.requestPort(options);
+  } catch (err) {
+    return;  // the picker was closed without choosing a port
+  }
+  try {
+    await port.open({ baudRate: BAUD });
+  } catch (err) {
+    say('Could not open the port: ' + err.message + '. Is another program using it?', true);
+    port = null;
+    return;
+  }
+  reader = port.readable.getReader();
+  writer = port.writable.getWriter();
+  connected = true;
+  firstStatus = true;
+  setConnectedUi(true);
+  readLoop();
+
+  say('Connected. Waiting for the board…');
+  let contact = false;
+  for (let attempt = 0; attempt < 8 && connected && !contact; attempt++) {
+    try {
+      await send('V', { quiet: true, timeout: 2000 });
+      contact = true;
+    } catch (err) { /* the board may still be starting */ }
+  }
+  if (!connected) return;
+  if (!contact) {
+    say('No reply from the board. Check that this is the synthesizer and that its ' +
+        'firmware has the text commands (see KEYS.md).', true);
+    return;
+  }
+  say('Board found.');
+  pollTimer = setInterval(poll, 3000);
+}
+
+async function disconnect() {
+  if (!connected) return;
+  clearInterval(pollTimer);
+  try { await reader.cancel(); } catch (err) { /* readLoop finishes the close */ }
+}
+
+async function command(text) {
+  try {
+    return await send(text);
+  } catch (err) {
+    say('The board said: ' + err.message, true);
+    throw err;
+  }
+}
+
+async function apply() {
+  const hz = Math.round(Number($('freq').value.trim().replace(',', '.')) * 1e6);
+  if (!Number.isFinite(hz) || hz < FOUT_MIN_HZ || hz > FOUT_MAX_HZ) {
+    say('Enter a frequency from 35 to 4294 MHz.', true);
+    return;
+  }
+  try {
+    await command('F ' + hz);
+    await command('P ' + $('power').value);
+    say('Set. This is not saved yet; press Save to keep it for power-up.');
+  } catch (err) { /* already reported */ }
+}
+
+async function save() {
+  try {
+    await command('SAVE');
+    say('Saved as the power-up default.');
+  } catch (err) { /* already reported */ }
+}
+
+// LO = band - IF. Examples only.
+function buildPresets() {
+  const bands = [222, 432, 903, 1296, 2304, 3456];
+  const ifs = [28, 144];
+  const box = $('presets');
+  const add = (label, mhz) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', () => { $('freq').value = String(mhz); });
+    box.appendChild(b);
+  };
+  for (const ifMhz of ifs) {
+    for (const band of bands) {
+      add(band + ' with ' + ifMhz + ' IF: ' + (band - ifMhz) + ' MHz', band - ifMhz);
+    }
+  }
+  add('144.170 (built-in default)', 144.170);
+}
+
+// ---- Start-up --------------------------------------------------------------
+
+buildPresets();
+$('chatter').addEventListener('change', (e) => {
+  $('log').classList.toggle('hide-chatter', !e.target.checked);
+});
+$('connect').addEventListener('click', connect);
+$('disconnect').addEventListener('click', disconnect);
+$('apply').addEventListener('click', apply);
+$('save').addEventListener('click', save);
+$('freq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && connected) apply(); });
+
+if (!('serial' in navigator)) {
+  const banner = $('banner');
+  banner.hidden = false;
+  banner.textContent = 'This browser cannot talk to a serial port. Open this page in Chrome or Edge ' +
+    '(Windows, Mac, Linux or ChromeOS). Firefox and Safari do not support Web Serial. ' +
+    'Meanwhile the board still works from any serial terminal; see KEYS.md.';
+  setConnectedUi(false);
+} else if (!window.isSecureContext) {
+  const banner = $('banner');
+  banner.hidden = false;
+  banner.textContent = 'Web Serial only works on an https:// page or a local file. Open this page from ' +
+    'GitHub Pages or from the downloaded file.';
+}
+</script>
+</body>
+</html>
