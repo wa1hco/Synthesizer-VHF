@@ -39,3 +39,6 @@ software/.vscode/c_cpp_properties.json
 software/.vscode/launch.json
 software/.vscode/ipch
 software/output.map
+
+# Local notes and datasheet downloads. Keep them on disk, not in git.
+scratch/
