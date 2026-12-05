@@ -70,7 +70,9 @@
       dividers, 35 MHz to 4.4 GHz. The board's firmware takes frequencies up to 4294.967295 MHz.</li>
     <li><b>Reference:</b> an external 10 MHz signal on <b>J2 (REF IN)</b>, or the on-board
       <b>40 MHz TCXO</b>, chosen by the controller. The firmware picks R, INT, FRAC and MOD for
-      each frequency; at 144.170 MHz the phase detector runs at 10 MHz.</li>
+      each frequency. On either reference the usual phase-detector rate is 10 MHz
+      (40 MHz TCXO ÷4, or the external 10 MHz as-is). A lower rate is used when that
+      gives an exact integer-N lock; the test setups below can also set R directly.</li>
     <li><b>Outputs:</b> two SMA jacks, AC-coupled. <b>J3 is RFOUT A</b>, the divided output.
       <b>J4 is RFOUT B</b>, the ADF4351's auxiliary output, which can carry the divided output or the
       VCO fundamental. Each has four power steps: −4, −1, +2 and +5 dBm.</li>
@@ -341,7 +343,7 @@ Source: <a href="https://github.com/wa1hco/Synthesizer-VHF">wa1hco/Synthesizer-V
 <script>
 'use strict';
 
-const PAGE_VERSION = '3';        // bump when the page changes in a way you could notice
+const PAGE_VERSION = '4';        // bump when the page changes in a way you could notice
 const EXPECTED_PROTO = 2;        // the firmware's PROTO= this page was written for
 const BAUD = 57600;
 const KEYS_BASE = 'https://github.com/wa1hco/Synthesizer-VHF/blob/';
