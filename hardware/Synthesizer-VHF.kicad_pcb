@@ -19633,7 +19633,7 @@
 				)
 			)
 		)
-		(property "Value" "ATtiny3216-M"
+		(property "Value" "ATtiny1616-M"
 			(at 0 2.8 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -19645,7 +19645,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://ww1.microchip.com/downloads/en/DeviceDoc/ATtiny3216-17-DataSheet-DS40002205A.pdf"
+		(property "Datasheet" "http://ww1.microchip.com/downloads/en/DeviceDoc/ATtiny3216_ATtiny1616-data-sheet-40001997B.pdf"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
