@@ -42,7 +42,7 @@ Five commands set the board from a program or a terminal. Each is one line that 
 | Command | Effect |
 | --- | --- |
 | `R <r5> <r4> <r3> <r2> <r1> <r0>` | Load all six ADF4351 registers, each in hex (1 to 8 digits), R5 first. See [Register command](#register-command). |
-| `F <hz>` | Set the output frequency in hertz, 35000000 to 4294967295, and let the board work out the registers. Example: `F 144170000`. The space is optional. |
+| `F <hz>` | Set the output frequency in hertz, 35000000 to 4294967295, and let the board work out the registers, including the design charge-pump code (3). Example: `F 144170000`. The space is optional. |
 | `P <n>` | Set the RF output power: 0 is −4 dBm, 1 is −1 dBm, 2 is +2 dBm, 3 is +5 dBm. |
 | `SAVE` | Store the six registers the board is running, and the reference choice, in EEPROM. The board starts with them at the next power-up. |
 | `V` | Report the current state. Nothing changes. |

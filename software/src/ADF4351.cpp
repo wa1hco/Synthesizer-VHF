@@ -225,6 +225,9 @@ bool calculate_fields() {
     Serial.println("calculate_fields: frequency out of range");
     return false;
   }
+  // The loop filter was designed for 1.36 mA (code 3) at 10 MHz. Apply that on
+  // every retune so a SAVE from older firmware does not keep code 7.
+  f.charge_pump_current = 3;
   fields_to_globals(&f);
   // REF_SEL low = 40 MHz TCXO: scale R so the phase detector stays at 10 MHz.
   if (digitalRead(RefSelPin) == LOW) {
