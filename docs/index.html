@@ -344,7 +344,7 @@ Source: <a href="https://github.com/wa1hco/Synthesizer-VHF">wa1hco/Synthesizer-V
 <script>
 'use strict';
 
-const PAGE_VERSION = '5';        // bump when the page changes in a way you could notice
+const PAGE_VERSION = '6';        // bump when the page changes in a way you could notice
 const EXPECTED_PROTO = 2;        // the firmware's PROTO= this page was written for
 const BAUD = 57600;
 const KEYS_BASE = 'https://github.com/wa1hco/Synthesizer-VHF/blob/';
@@ -684,7 +684,7 @@ function fillMenus() {
   const cpc = $('tCpc');
   const first = document.createElement('option');
   first.value = '';
-  first.textContent = 'firmware default (code 7)';
+  first.textContent = 'firmware default (code 3)';
   cpc.appendChild(first);
   for (let code = 0; code < 16; code++) {
     const o = document.createElement('option');

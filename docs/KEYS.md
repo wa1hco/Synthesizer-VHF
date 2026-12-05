@@ -50,7 +50,7 @@ Five commands set the board from a program or a terminal. Each is one line that 
 Every command gets exactly one reply line, and it starts with `OK` or `ERR`. After a command that retunes (`R`, `F`, `P`), the board prints its register dump first and the reply line last. A program should wait for the line that starts with `OK` or `ERR` and ignore the rest.
 
 ```
-OK F=144170000 P=3 RF=1 LD=1 REF=40 PROTO=2 REV=0753321 REGS=00580005,00C501FC,00000003,0C010E42,000083E9,007302A0
+OK F=144170000 P=3 RF=1 LD=1 REF=40 PROTO=2 REV=0753321 REGS=00580005,00C501FC,00000003,0C010642,000083E9,007302A0
 ```
 
 | Field | Meaning |
@@ -77,7 +77,7 @@ The board takes about 8 seconds after power-up before it answers, so a program s
 `R` is the compact way to set the board: the sender works out the ADF4351 registers and the board only writes them. Send the six registers as hex, R5 first, which is the order the chip is written in (R5 down to R0, so R0 takes effect last):
 
 ```
-R 00580005 00C501FC 00000003 0C010E42 000083E9 007302A0
+R 00580005 00C501FC 00000003 0C010642 000083E9 007302A0
 ```
 
 That line is 144.170 MHz from the 40 MHz TCXO, RFOUT A and RFOUT B on at +5 dBm. The board checks that each word ends in its own register number in the low three bits, and that the set works out to an output between 35 MHz and 4294.967295 MHz for the reference now selected, then writes all six and replies with the usual status line. Nothing is written if the check fails.

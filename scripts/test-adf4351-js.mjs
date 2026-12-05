@@ -19,7 +19,7 @@ const MHz = (t) => A.parseMHz(t, 't');
 
 // 1. Golden: the registers a board reported with V at 144.170 MHz on the TCXO.
 const gold = A.buildRegisters(MHz('144.170'), 40, out);
-same(A.wireRegisters(gold.regs), '00580005 00C501FC 00000003 0C010E42 000083E9 007302A0'.replace(/ /g, ' '), '144.170 MHz default registers');
+same(A.wireRegisters(gold.regs), '00580005 00C501FC 00000003 0C010642 000083E9 007302A0'.replace(/ /g, ' '), '144.170 MHz default registers');
 check(gold.exact, '144.170 MHz is exact');
 
 // 2. Scaling MOD and FRAC together keeps the frequency exactly.
@@ -55,7 +55,7 @@ for (const [freq, ref, R, frac, mod, intN] of pfdCases) {
     freq + ' MHz ref ' + ref + ' is 10 MHz PFD (R=' + R + (intN ? ', integer-N)' : ', FRAC ' + frac + '/' + mod + ')'));
 }
 same(A.wireRegisters(A.buildRegisters(MHz('144.000'), 40, out).regs),
-  '00580005 00C501FC 00000003 0C010E42 00008029 00730010',
+  '00580005 00C501FC 00000003 0C010642 00008029 00730010',
   '144.000 MHz on the TCXO at 10 MHz PFD');
 
 // Integer-N forced on the 10 MHz reference has no fractional word.

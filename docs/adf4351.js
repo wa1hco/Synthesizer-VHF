@@ -92,7 +92,7 @@ function defaultFields() {
   return {
     INT: 0, FRAC: 0, phase_adj: 0, prescaler: 0, phase: 1, MOD: 4095,
     noise_mode: 0, muxout: 3, ref_doubler: 0, ref_by_2: 0, r_counter: 10, dbl_buf: 0,
-    charge_pump_current: 7, ldf: 1, ldp: 0, pd_polarity: 1, powerdown: 0,
+    charge_pump_current: 3, ldf: 1, ldp: 0, pd_polarity: 1, powerdown: 0,
     cp_three_state: 0, counter_reset: 0,
     band_sel_clk_mode: 0, abp: 0, chg_cancel: 0, cycle_slip_reduce: 0,
     clk_div_mode: 0, clock_divider: 150,

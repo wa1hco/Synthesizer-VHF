@@ -54,7 +54,7 @@ uint8_t  ref_doubler;         //  1 bit
 uint8_t  ref_by_2;            //  1 bit RDIV/2
 uint16_t r_counter;           // 10 bits R counter, double buffered
 uint8_t  dbl_buf;             //  1 bit 0 disabled, 1 enabled
-uint8_t  charge_pump_current; //  4 bits 0 .31 mA, 7 2.5 mA, 15 5.0 mA, assuming 5.1K resistor
+uint8_t  charge_pump_current; //  4 bits; RSET is 4.7 kΩ, code 3 is 1.36 mA (loop design at 10 MHz)
 uint8_t  ldf;                 //  1 bit lock det function 0 FRAC-N, 1 INT-N
 uint8_t  ldp;                 //  1 bit lock det precision 0 10 ns, 1 6 ns
 uint8_t  pd_polarity;         //  1 bit 0 negative, 1 positive
@@ -107,7 +107,7 @@ void InitFields() {
   ref_by_2             =      0;  //  1 bit RDIV/2
   r_counter            =     10;  // 10 bits R counter, double buffered
   dbl_buf              =      0;  //  1 bit 0 disabled, 1 enabled
-  charge_pump_current  = 0b0111;  //  4 bits 0 .31 mA, 7 2.5 mA, 15 5.0 mA, assuming 5.1K resistor
+  charge_pump_current  = 0b0011;  //  4 bits; RSET is 4.7 kΩ, code 3 is 1.36 mA (loop design at 10 MHz)
   ldf                  =      1;  //  1 bit lock det function 0 FRAC-N, 1 INT-N
   ldp                  =      0;  //  1 bit lock det precision 0 10 ns, 1 6 ns
   pd_polarity          =      1;  //  1 bit 0 negative, 1 positive

@@ -21,7 +21,7 @@ Automatic settings keep the phase detector at 10 MHz (R = 4 on the 40 MHz TCXO, 
 3. **Put the synth on the boundary** moves the operating frequency there (integer-N, no offset). **below** and **above** put it the given number of hertz at RF to either side. Check the preview, then Set.
 4. On the SSA3015X Plus, centre on the carrier, set a span that includes the offset the page printed, and look at that offset and at the PFD offset with a narrow resolution bandwidth. Repeat with the other options, one change at a time, keeping the analyzer settings the same.
 
-Charge pump current: the board's RSET is 4.7 kΩ, so the preview shows current in mA for each code. The loop filter was designed for code 3 at a 10 MHz PFD; the firmware's built-in default is 7. Compare them deliberately.
+Charge pump current: the board's RSET is 4.7 kΩ, so the preview shows current in mA for each code. The loop filter was designed for code 3 at a 10 MHz PFD, and that is the firmware default (1.36 mA with this board's 4.7 kΩ RSET).
 
 ## Phase-noise test
 

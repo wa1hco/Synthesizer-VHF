@@ -82,7 +82,7 @@ static Adf4351Fields board_defaults() {
   memset(&f, 0, sizeof(f));
   f.noise_mode = 0;
   f.muxout = 3;
-  f.charge_pump_current = 7;
+  f.charge_pump_current = 3;
   f.pd_polarity = 1;
   f.aux_out_ena = 1;
   f.aux_out_pwr = 3;
@@ -195,7 +195,7 @@ static void check(uint64_t fout, bool exact, const uint32_t *golden) {
     fail(fout, "reference doubler/div2 unexpected");
   }
   // User fields must survive the tune.
-  if (d.muxout != 3 || d.charge_pump != 7 || d.pd_polarity != 1 ||
+  if (d.muxout != 3 || d.charge_pump != 3 || d.pd_polarity != 1 ||
       d.aux_ena != 1 || d.aux_pwr != 3 || d.rf_ena != 1 || d.rf_pwr != 3 ||
       d.ld_pin != 1) {
     fail(fout, "user field clobbered");
@@ -290,7 +290,7 @@ int main() {
   const uint32_t golden_50200000[6] = {
       0x00A08038u, // INT 321, FRAC 7
       0x000080C9u, // phase 1, MOD 25
-      0x0C004E42u, // R 1, fractional lock detect, CP 7, muxout 3
+      0x0C004642u, // R 1, fractional lock detect, CP 3, muxout 3
       0x00000003u,
       0x00E501FCu, // fundamental, ÷64, band-select div 80
       0x00580005u,
@@ -302,7 +302,7 @@ int main() {
   const uint32_t golden_50200010[6] = {
       0x00A095E8u, // INT 321, FRAC 701
       0x0000CE39u, // MOD 2503, phase 1
-      0x0C004E42u, // R 1, fractional lock detect
+      0x0C004642u, // R 1, fractional lock detect, CP 3
       0x00000003u,
       0x00E501FCu,
       0x00580005u,
@@ -313,7 +313,7 @@ int main() {
   const uint32_t golden_144000000[6] = {
       0x00730010u, // INT 230, FRAC 2
       0x00008029u, // MOD 5, phase 1
-      0x0C004E42u,
+      0x0C004642u,  // R 1, CP 3
       0x00000003u,
       0x00C501FCu, // ÷16
       0x00580005u,
@@ -323,7 +323,7 @@ int main() {
   const uint32_t golden_144170000[6] = {
       0x007302A0u, // INT 230, FRAC 84
       0x000083E9u, // MOD 125, phase 1
-      0x0C004E42u,
+      0x0C004642u,  // R 1, CP 3
       0x00000003u,
       0x00C501FCu,
       0x00580005u,

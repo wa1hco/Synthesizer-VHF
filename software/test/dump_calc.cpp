@@ -7,7 +7,7 @@
 
 static void firmwareDefaults(Adf4351Fields *f) {
   *f = Adf4351Fields();
-  f->phase = 1; f->MOD = 4095; f->muxout = 3; f->r_counter = 10; f->charge_pump_current = 7;
+  f->phase = 1; f->MOD = 4095; f->muxout = 3; f->r_counter = 10; f->charge_pump_current = 3;
   f->ldf = 1; f->pd_polarity = 1; f->clock_divider = 150; f->rf_div_sel = 5; f->band_select_clkdiv = 4;
   f->aux_out_ena = 1; f->aux_out_pwr = 3; f->rf_out_ena = 1; f->rf_out_pwr = 3; f->ld_pinmode = 1;
 }
