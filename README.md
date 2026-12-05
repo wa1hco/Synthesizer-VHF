@@ -97,6 +97,8 @@ The current firmware still speaks the as-built serial console at 57600 baud. Sin
 | `5` / `6` | −10 MHz / +10 MHz |
 | `/` | toggle the RF output |
 | `m` | cycle the ADF4351 muxout setting |
+| `[` / `]` | −1 / +1 ADF4351 phase word |
+| `{` / `}` | −10 / +10 ADF4351 phase word |
 
 That console is the 25 MHz firmware. The hammond-1550Q behavior is the plan in `software/FIRMWARE-PLAN.md`.
 

@@ -415,11 +415,54 @@ void loop() {
     Serial.print("reg[2] ");
     Serial.println(reg[2], HEX);
     sendRegisterToAdf(2); // prints bits and hex
-  } 
-  
+  }
+
+  // Phase word (R1 DB26:DB15) and phase adjust (R1 DB28). With adjust on,
+  // each R0 write adds (phase/MOD)*360 deg at the VCO and skips VCO band
+  // select and phase resync, so the phase stays put. Do not enable resync
+  // (R3 clk_div_mode) at the same time. After the first phase key, keep
+  // adjust on and write only the increment (or 0) in R1; writing the
+  // accumulated word would add that many steps again.
+  uint16_t phase_load = phase_adj ? 0 : phase;
+  uint16_t phase_shown = phase;
+  if (key == '[' || key == ']' || key == '{' || key == '}') {
+    uint16_t mod = (MOD >= 2) ? MOD : 2;
+    int16_t step = (key == ']' || key == '}') ? 1 : -1;
+    if (key == '{' || key == '}') {
+      step = (int16_t)(step * 10);
+    }
+    int32_t p = (int32_t)phase + step;
+    p %= (int32_t)mod;
+    if (p < 0) {
+      p += mod;
+    }
+    int32_t inc = (int32_t)step % (int32_t)mod;
+    if (inc < 0) {
+      inc += mod;
+    }
+    phase_shown = (uint16_t)p;
+    phase_load = (uint16_t)inc;
+    phase = phase_shown;
+    phase_adj = 1;
+    Serial.print("phase ");
+    Serial.println(phase);
+  }
+
+  uint8_t adj = phase_adj;
   if (calculate_fields()) {
+    // adf4351_calculate() resets phase and phase_adj to the datasheet
+    // defaults (1 and 0). Restore the values for this write.
+    phase_adj = adj;
+    phase = phase_load;
+    if (MOD >= 2 && phase >= MOD) {
+      phase %= MOD;
+    }
     assemble_registers();
     updateAllRegisters();
+    phase = phase_shown;
+    if (MOD >= 2 && phase >= MOD) {
+      phase %= MOD;
+    }
   }
   PrintConfig();    
 
